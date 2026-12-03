@@ -3,7 +3,9 @@
 **Status:** 🔵 Planned · **Effort:** S–M (~5–6 h) · **Priority:** Medium
 **Branch root:** `feature/cross-repo-tag-convention` · **Created:** 2026-12-03 · **Updated:** 2026-12-03
 
-> Authored by `/architect`. Next: `/reviewer FEATURE-020`.
+> Authored by `/architect`. Reviewed by `/reviewer` (see `dev/reviews/REVIEW-FEATURE-020.md`).
+> Implemented by `/implementer` from `dev/plans/technical/FEATURE-020-technical-plan.yaml`
+> (its task IDs 20.1–20.5 supersede the phase numbering below).
 > Origin: owner decision of 2026-12-03, relayed by the `vlc-market-oracle` session: one AWS tag
 > convention for all VLC repositories, so that all VLC cost falls under one budget filter
 > `Project=vlc-housing` (the budget itself is declared in `vlc-housing-oracle`, not here).
@@ -201,3 +203,6 @@ run (external quota, not money). Budget target (< $5/month) unaffected.
 - **2026-12-03** — Oracle session feedback: design matches the convention; Q4 resolved
   (`Project`/`Environment` already active as cost allocation tags; `Repository`/`Component` are an
   owner Billing step after the applies).
+- **2026-12-03** — Owner asked to plan and apply. Reviewed: ⚠️ changes recommended, folded into
+  the technical plan (checker wired to the real tree only after the retag; local stacks merged
+  into one task). 5 tasks, ~4.5 h.
