@@ -23,8 +23,8 @@ permissions:
   issues: write
 
 jobs:
-  # Unit tests for the tag convention checker (FEATURE-020). The checker itself runs
-  # against infrastructure/ only once the tree is compliant (task 20.4).
+  # Tag convention (FEATURE-020): unit tests for the checker, then the checker itself
+  # against every Terraform stack under infrastructure/.
   tag-checker-tests:
     name: Tag checker tests
     runs-on: ubuntu-latest
@@ -42,6 +42,9 @@ jobs:
         run: |
           pip install pytest==8.0.0 pytest-cov==4.1.0
           pytest dev/tools/tests/ --cov=check_tag_convention --cov-report=term --cov-fail-under=80
+
+      - name: Check AWS tag convention
+        run: python dev/tools/check_tag_convention.py infrastructure
 
   validate:
     name: Validate Terraform

@@ -1,6 +1,6 @@
 # FEATURE-020 — Adopt the cross-repo AWS tag convention
 
-**Status:** 🔵 Planned · **Effort:** S–M (~5–6 h) · **Priority:** Medium
+**Status:** 🟡 In progress · **Effort:** S–M (~5–6 h) · **Priority:** Medium
 **Branch root:** `feature/cross-repo-tag-convention` · **Created:** 2026-12-03 · **Updated:** 2026-12-03
 
 > Authored by `/architect`. Reviewed by `/reviewer` (see `dev/reviews/REVIEW-FEATURE-020.md`).
@@ -206,3 +206,17 @@ run (external quota, not money). Budget target (< $5/month) unaffected.
 - **2026-12-03** — Owner asked to plan and apply. Reviewed: ⚠️ changes recommended, folded into
   the technical plan (checker wired to the real tree only after the retag; local stacks merged
   into one task). 5 tasks, ~4.5 h.
+- **2026-12-03** — 20.1 checker merged (PR #74; 17 tests, 94 % coverage).
+- **2026-12-03** — 20.2 applied locally after owner approval (PR #75): `bootstrap` 0/1/0;
+  `shared/github-oidc` in two steps (OIDC provider via `-target` first, because the trust and
+  guard-rail documents were deferred to apply time; the re-plan then showed tags only), 0/10/0 in
+  total. Follow-up plans empty; `simulate_apply_role.py --role github-actions-apply`: 0 failures.
+- **2026-12-03** — 20.3 merged (PR #76) after owner approval. Dev deploy
+  [run 47163250873](https://github.com/LeopoldWalther/vlc-market-pulse/actions/runs/47163250873):
+  0/26/0, smoke execution `gha-smoke-47163250873-1` SUCCEEDED (the single dev run of this feature).
+  Prod deploy [run 47163775547](https://github.com/LeopoldWalther/vlc-market-pulse/actions/runs/47163775547)
+  approved by the owner's instruction: 0/26/0. Tagging-API sweep: 48 resources carry the full set,
+  0 left with `valencia-real-estate` / `vlc-real-estate-analytics`; all 12 workload roles tagged
+  `vlc-housing`.
+- **2026-12-03** — 20.4: checker enforced on `infrastructure/` in `terraform-validate` and
+  pre-commit.

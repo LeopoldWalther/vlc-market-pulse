@@ -24,7 +24,7 @@ small, version-controlled, independently testable tasks.
 | FEATURE-017 | Subdomain-scoped certificates; hand `leopoldwalther.com` ownership to the website repository | 🟢 | `feature/subdomain-scoped-certificates` | S (~4.25 h) | Medium | /implementer |
 | FEATURE-018 | Working, secure Terraform deploys from GitHub Actions (PR plan, dev auto-apply, gated prod) | 🟢 | `feature/ci-terraform-deploy` | M (~10–12 h) | High | Unassigned |
 | FEATURE-019 | Move the Idealista credentials from Secrets Manager to SSM Parameter Store (saves ~$1.60/month) | 🟡 | `feature/ssm-parameter-store-credentials` | M (~8 h) | Low | Unassigned |
-| FEATURE-020 | Adopt the cross-repo AWS tag convention (`Project=vlc-housing`, `Repository`, `Environment`, `ManagedBy`, `Component`) via provider `default_tags` | 🔵 | `feature/cross-repo-tag-convention` | S–M (~5–6 h) | Medium | Unassigned |
+| FEATURE-020 | Adopt the cross-repo AWS tag convention (`Project=vlc-housing`, `Repository`, `Environment`, `ManagedBy`, `Component`) via provider `default_tags` | 🟡 | `feature/cross-repo-tag-convention` | S–M (~5–6 h) | Medium | Unassigned |
 
 **Status:** 🔵 planned · 🟡 in progress · 🟢 complete · 🔴 blocked · ⚪ superseded
 
