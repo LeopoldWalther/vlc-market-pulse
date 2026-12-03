@@ -1,0 +1,240 @@
+technical_plan:
+  metadata:
+    for_feature: "FEATURE-020"
+    title: "Adopt the cross-repo AWS tag convention"
+    created_by: "/reviewer"
+    created_at: "2026-12-03"
+    version: "1.0"
+    total_tasks: 5
+    estimated_hours: 4.5
+    risk_level: "low"
+    critical_path: ["20.1", "20.2", "20.3", "20.4", "20.5"]
+    reviewed_plan: "dev/reviews/REVIEW-FEATURE-020.md"
+
+  validation:
+    required_checks:
+      - "terraform-validate"
+      - "workflow-consistency"
+    min_coverage: 80
+
+  tasks:
+    - id: "20.1"
+      title: "Tag-convention checker (fixtures only)"
+      description: >
+        Add dev/tools/check_tag_convention.py: a small line scanner over .tf files under a given
+        root. Rules: (1) a resource-level tags block must not set Project, Repository, Environment,
+        ManagedBy or Name; (2) every provider "aws" block in a root (providers.tf) needs a
+        default_tags block; (3) Component values must be one of bronze, silver, gold,
+        orchestration, pipeline-health, storage, alerting, frontend, ci, terraform-state.
+        Pure functions returning Violation dataclasses; main() prints them and exits 1 if any.
+        Tests in dev/tools/tests/ against fixture .tf snippets. Run the tests in
+        terraform-validate.yml and add dev/** to its PR paths (review M1). Do NOT run the checker
+        against infrastructure/ yet (review H1).
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 1
+      depends_on: []
+      branch: "feature/cross-repo-tag-convention/20.1-tag-checker"
+      commit_message: "feat(tools): add AWS tag convention checker"
+      acceptance_criteria:
+        - "RED: tests fail because check_tag_convention does not exist"
+        - "GREEN: a compliant fixture (default_tags in provider, Component-only resource tags) yields no violation"
+        - "GREEN: each forbidden key in a resource tags block yields one violation with file and line"
+        - "GREEN: a provider aws block (including an aliased one) without default_tags yields a violation"
+        - "GREEN: keys inside default_tags are not flagged; an unknown Component value is flagged"
+        - "GREEN: terraform-validate runs pytest dev/tools/tests/ and passes; coverage of the checker >= 80 %"
+      allowed_files:
+        - "dev/tools/check_tag_convention.py"
+        - "dev/tools/tests/**"
+        - ".github/workflows/terraform-validate.yml"
+        - "dev/plans/technical/FEATURE-020-technical-plan.yaml"
+      forbidden_files:
+        - "infrastructure/**"
+        - "src/**"
+      can_run_parallel_with: ["20.2"]
+      reversible: true
+      files_to_create:
+        - "dev/tools/check_tag_convention.py"
+        - "dev/tools/tests/__init__.py"
+        - "dev/tools/tests/test_check_tag_convention.py"
+      files_to_modify:
+        - ".github/workflows/terraform-validate.yml"
+
+    - id: "20.2"
+      title: "Retag the locally applied stacks (shared/github-oidc, bootstrap)"
+      description: >
+        Add default_tags (Project=vlc-housing, Repository=LeopoldWalther/vlc-market-pulse,
+        Environment=shared, ManagedBy=terraform) to the provider in shared/github-oidc and
+        bootstrap via a locals block. Replace literal tag blocks with { Component = "ci" } in
+        shared/github-oidc; add nothing per resource in bootstrap beyond
+        tags = { Component = "terraform-state" } on the state bucket. Run terraform plan in both
+        stacks and show the owner the full plan. Apply locally only after the owner approves each
+        plan (review M2: one PR, two approvals). shared/github-oidc is never applied from CI.
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 1
+      depends_on: []
+      branch: "feature/cross-repo-tag-convention/20.2-local-stacks"
+      commit_message: "chore(infra): apply tag convention to shared and bootstrap stacks"
+      acceptance_criteria:
+        - "GREEN: both plans show only ~ update in-place on tags/tags_all; 0 to add, 0 to destroy"
+        - "GREEN: owner approved each plan before its local apply"
+        - "GREEN: follow-up plan in both stacks reports No changes"
+        - "GREEN: simulate_apply_role.py --role github-actions-apply still passes all cases"
+      allowed_files:
+        - "infrastructure/shared/github-oidc/**"
+        - "infrastructure/bootstrap/**"
+        - "dev/plans/FEATURE-020-cross-repo-tag-convention.md"
+        - "dev/plans/technical/FEATURE-020-technical-plan.yaml"
+      forbidden_files:
+        - "infrastructure/environments/**"
+        - "infrastructure/modules/**"
+        - "src/**"
+      can_run_parallel_with: ["20.1"]
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "infrastructure/shared/github-oidc/providers.tf"
+        - "infrastructure/shared/github-oidc/main.tf"
+        - "infrastructure/bootstrap/providers.tf"
+        - "infrastructure/bootstrap/main.tf"
+
+    - id: "20.3"
+      title: "Retag dev and prod roots and all modules"
+      description: >
+        default_tags on both provider blocks (default and us_east_1) in environments/dev and
+        environments/prod, values from a locals block with Environment = var.environment.
+        Every module (lambda_bronze, lambda_silver, lambda_gold, lambda_pipeline_health,
+        pipeline_orchestrator, s3, secrets, sns, frontend) drops Project/Environment/ManagedBy/Name
+        and sets tags = local.tags with local.tags = { Component = "<value>" }; ACM certificates
+        in the roots get Component = "frontend". One PR on purpose: it touches
+        modules/lambda_bronze, so the dev smoke job runs the full dev pipeline exactly once.
+        Before merge: PR plan comment for dev and prod shows only in-place tag updates, and the
+        owner approves the merge (merge = dev apply). Merge on a weekday.
+      status: "not_started"
+      complexity: "medium"
+      estimated_hours: 1.5
+      depends_on: ["20.2"]
+      branch: "feature/cross-repo-tag-convention/20.3-env-modules"
+      commit_message: "chore(infra): apply tag convention to dev and prod"
+      acceptance_criteria:
+        - "GREEN: local plans for dev and prod show 0 to add, 0 to change outside tags, 0 to destroy"
+        - "GREEN: PR plan comment confirms the same for dev and prod"
+        - "GREEN: after merge, Terraform Deploy applies dev and the smoke run succeeds"
+        - "GREEN: follow-up dev plan reports No changes (no perpetual tags_all diff)"
+      allowed_files:
+        - "infrastructure/environments/dev/providers.tf"
+        - "infrastructure/environments/dev/main.tf"
+        - "infrastructure/environments/dev/locals.tf"
+        - "infrastructure/environments/prod/providers.tf"
+        - "infrastructure/environments/prod/main.tf"
+        - "infrastructure/environments/prod/locals.tf"
+        - "infrastructure/modules/**"
+        - "dev/plans/FEATURE-020-cross-repo-tag-convention.md"
+        - "dev/plans/technical/FEATURE-020-technical-plan.yaml"
+      forbidden_files:
+        - "src/**"
+        - "infrastructure/shared/**"
+        - "infrastructure/environments/dev/tfplan-health-fix"
+        - "infrastructure/environments/prod/response.json"
+      can_run_parallel_with: []
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "infrastructure/environments/dev/providers.tf"
+        - "infrastructure/environments/prod/providers.tf"
+        - "infrastructure/modules/lambda_bronze/main.tf"
+        - "infrastructure/modules/lambda_silver/main.tf"
+        - "infrastructure/modules/lambda_gold/main.tf"
+        - "infrastructure/modules/lambda_pipeline_health/main.tf"
+        - "infrastructure/modules/pipeline_orchestrator/main.tf"
+        - "infrastructure/modules/s3/main.tf"
+        - "infrastructure/modules/secrets/main.tf"
+        - "infrastructure/modules/sns/main.tf"
+        - "infrastructure/modules/frontend/main.tf"
+
+    - id: "20.4"
+      title: "prod rollout and checker on the real tree"
+      description: >
+        Dispatch terraform-deploy.yml for prod from main; the owner approves the prod environment
+        after reading the plan. Never start the prod state machine by hand. Then wire
+        check_tag_convention.py against infrastructure/ into terraform-validate.yml and
+        pre-commit (review H1), now that the tree is compliant.
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 0.5
+      depends_on: ["20.1", "20.3"]
+      branch: "feature/cross-repo-tag-convention/20.4-prod-and-guard"
+      commit_message: "ci: enforce the AWS tag convention"
+      acceptance_criteria:
+        - "GREEN: prod apply green after owner approval; plan showed tags-only changes"
+        - "GREEN: python dev/tools/check_tag_convention.py infrastructure exits 0"
+        - "GREEN: terraform-validate runs the checker on every infrastructure PR"
+      allowed_files:
+        - ".github/workflows/terraform-validate.yml"
+        - ".pre-commit-config.yaml"
+        - "dev/plans/FEATURE-020-cross-repo-tag-convention.md"
+        - "dev/plans/technical/FEATURE-020-technical-plan.yaml"
+      forbidden_files:
+        - "infrastructure/**"
+        - "src/**"
+      can_run_parallel_with: []
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - ".github/workflows/terraform-validate.yml"
+        - ".pre-commit-config.yaml"
+
+    - id: "20.5"
+      title: "Verification sweep and documentation"
+      description: >
+        Tagging-API sweep in eu-central-1 and us-east-1 plus aws iam list-role-tags for the IAM
+        roles of this repo: all carry Project=vlc-housing, Repository, Environment,
+        ManagedBy=terraform, Component; none carries valencia-real-estate or
+        vlc-real-estate-analytics. Confirm the next scheduled prod run succeeded. Add a Tagging
+        section to CLAUDE.md and documentation/CI_CD.md; set FEATURE-020 to complete in the plan
+        and dev/plans/README.md. Remind the owner to activate Repository and Component as cost
+        allocation tags in Billing; report the result to the vlc-market-oracle session.
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 0.5
+      depends_on: ["20.4"]
+      branch: "feature/cross-repo-tag-convention/20.5-verify-docs"
+      commit_message: "docs: record the AWS tag convention"
+      acceptance_criteria:
+        - "GREEN: sweep lists zero resources of this repo with the old Project values or missing keys"
+        - "GREEN: next scheduled prod run SUCCEEDED"
+        - "GREEN: docs describe the convention and where it is enforced"
+      allowed_files:
+        - "CLAUDE.md"
+        - "documentation/**"
+        - "dev/plans/**"
+      forbidden_files:
+        - "infrastructure/**"
+        - "src/**"
+      can_run_parallel_with: []
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "CLAUDE.md"
+        - "documentation/CI_CD.md"
+        - "dev/plans/FEATURE-020-cross-repo-tag-convention.md"
+        - "dev/plans/README.md"
+
+  git_workflow:
+    branch_root: "feature/cross-repo-tag-convention"
+    commit_style: "One commit per task using the task commit_message"
+    merge_strategy: "One branch and one PR per task, each based on main (no stacking). 20.1 and 20.2 are independent. 20.3 merges only after the 20.2 local applies. 20.4 after the dev apply of 20.3 is green."
+    pre_pr_checks:
+      - "terraform-validate"
+      - "workflow-consistency"
+
+  notes:
+    - "Every apply (local or CI) needs the owner's explicit approval of the shown plan. Merging 20.3 is a dev apply."
+    - "Any -/+ or delete in a plan is a hard stop."
+    - "shared/github-oidc and bootstrap are applied locally only."
+    - "Idealista quota (100 requests/month, shared by dev and prod): 20.3 is the only task allowed to trigger a dev pipeline run. Never start the prod state machine by hand."
+    - "This repo runs no ECS tasks, so propagateTags / ecs:TagResource from the convention do not apply."
+    - "Out of scope: legacy non-Terraform resources (EventBridge rule updateListingsweekly, IAM role idealistaLambdaS3)."
+    - "Coordinate with FEATURE-019 task 19.6 (modules/secrets, env roots): never in one PR; the later one rebases."
+    - "Do not touch stray files infrastructure/environments/dev/tfplan-health-fix and infrastructure/environments/prod/response.json."
