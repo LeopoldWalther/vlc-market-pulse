@@ -56,6 +56,17 @@ A change to the CI roles is not live until it is applied locally. If a workflow 
 `AccessDenied` right after such a change was merged, the local apply is the first thing to check
 (this happened to the first smoke test of task 18.11).
 
+## AWS tag convention (FEATURE-020)
+
+All stacks tag through provider `default_tags` (`Project=vlc-housing`, `Repository`,
+`Environment`, `ManagedBy=terraform`); modules add only `Component`. `terraform-validate.yml` runs
+the checker tests and `python dev/tools/check_tag_convention.py infrastructure` on every
+infrastructure PR; the same check runs as a pre-commit hook. See the tagging section in
+`CLAUDE.md` for the allowed values.
+
+After a new tag key first appears on resources, it has to be activated once as a cost allocation
+tag in the Billing console before Cost Explorer and budgets can filter by it.
+
 ## IAM roles for GitHub Actions
 
 All roles are assumed through the GitHub OIDC provider (no long-lived keys) and

@@ -220,3 +220,7 @@ run (external quota, not money). Budget target (< $5/month) unaffected.
   `vlc-housing`.
 - **2026-12-03** — 20.4: checker enforced on `infrastructure/` in `terraform-validate` and
   pre-commit.
+- **2026-12-03** — 20.5 docs: tagging section in `CLAUDE.md` and `documentation/CI_CD.md`.
+  **Open:** confirm the scheduled prod run of Sunday 2026-12-06 (first after the retag), then set
+  20.5 and the feature to complete; owner activates `Repository` and `Component` as cost allocation
+  tags in Billing.
