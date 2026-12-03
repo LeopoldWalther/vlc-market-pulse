@@ -13,4 +13,16 @@ terraform {
 
 provider "aws" {
   region = var.aws_region
+
+  # Cross-repo tag convention (FEATURE-020): every VLC resource carries these keys,
+  # so all VLC cost falls under the budget filter Project=vlc-housing.
+  default_tags {
+    tags = {
+      Project     = "vlc-housing"
+      Repository  = "LeopoldWalther/vlc-market-pulse"
+      Environment = "shared"
+      ManagedBy   = "terraform"
+      Component   = "terraform-state"
+    }
+  }
 }
