@@ -4,7 +4,16 @@
 # Block Public Access is fully on. CloudFront reaches the bucket exclusively
 # via Origin Access Control (OAC). No public URLs, no legacy OAI.
 # ---------------------------------------------------------------------------
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "frontend" }
+}
+
 resource "aws_s3_bucket" "assets" {
+  tags = local.tags
+
   bucket        = "${var.environment}-vlc-frontend-assets"
   force_destroy = true
 }
@@ -103,6 +112,8 @@ resource "aws_cloudfront_cache_policy" "data_short_ttl" {
 # surface a raw S3 XML error page (review L1).
 # ---------------------------------------------------------------------------
 resource "aws_cloudfront_distribution" "frontend" {
+  tags = local.tags
+
   enabled             = true
   is_ipv6_enabled     = true
   default_root_object = "index.html"

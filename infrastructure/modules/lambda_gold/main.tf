@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "gold" }
+}
+
 terraform {
   required_version = ">= 1.2, < 2.0"
 
@@ -75,12 +82,7 @@ resource "aws_iam_role" "gold_lambda_role" {
     ]
   })
 
-  tags = {
-    Name        = "${var.environment}-gold-aggregator-lambda-role"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # CloudWatch Logs write access
@@ -190,12 +192,7 @@ resource "aws_lambda_function" "gold_aggregator" {
     create_before_destroy = true
   }
 
-  tags = {
-    Name        = "${var.environment}-gold-aggregator"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -205,12 +202,7 @@ resource "aws_cloudwatch_log_group" "gold_lambda_logs" {
   name              = "/aws/lambda/${aws_lambda_function.gold_aggregator.function_name}"
   retention_in_days = 30
 
-  tags = {
-    Name        = "${var.environment}-gold-aggregator-logs"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -234,12 +226,7 @@ resource "aws_cloudwatch_metric_alarm" "gold_lambda_errors" {
 
   alarm_actions = [var.sns_topic_arn]
 
-  tags = {
-    Name        = "${var.environment}-gold-aggregator-errors"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -253,12 +240,7 @@ resource "aws_cloudwatch_event_rule" "gold_weekly_trigger" {
   description         = "Trigger gold aggregation Lambda weekly, 15 min after the silver cleaner"
   schedule_expression = "cron(45 12 ? * SUN *)"
 
-  tags = {
-    Name        = "${var.environment}-gold-aggregator-weekly"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 resource "aws_cloudwatch_event_target" "gold_lambda_target" {

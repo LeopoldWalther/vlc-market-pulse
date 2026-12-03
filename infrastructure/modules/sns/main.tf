@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "alerting" }
+}
+
 terraform {
   required_version = ">= 1.2, < 2.0"
 
@@ -14,12 +21,7 @@ resource "aws_sns_topic" "lambda_notifications" {
   name         = "${var.environment}-idealista-notifications"
   display_name = "Idealista Listings Collector Notifications (${var.environment})"
 
-  tags = {
-    Name        = "${var.environment}-idealista-notifications"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-    Project     = "vlc-real-estate-analytics"
-  }
+  tags = local.tags
 }
 
 # Email subscription to SNS topic

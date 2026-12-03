@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "silver" }
+}
+
 terraform {
   required_version = ">= 1.2, < 2.0"
 
@@ -75,12 +82,7 @@ resource "aws_iam_role" "silver_lambda_role" {
     ]
   })
 
-  tags = {
-    Name        = "${var.environment}-silver-cleaner-lambda-role"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # CloudWatch Logs write access
@@ -197,12 +199,7 @@ resource "aws_lambda_function" "silver_cleaner" {
     create_before_destroy = true
   }
 
-  tags = {
-    Name        = "${var.environment}-silver-cleaner"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -212,12 +209,7 @@ resource "aws_cloudwatch_log_group" "silver_lambda_logs" {
   name              = "/aws/lambda/${aws_lambda_function.silver_cleaner.function_name}"
   retention_in_days = 30
 
-  tags = {
-    Name        = "${var.environment}-silver-cleaner-logs"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -241,12 +233,7 @@ resource "aws_cloudwatch_metric_alarm" "silver_lambda_errors" {
 
   alarm_actions = [var.sns_topic_arn]
 
-  tags = {
-    Name        = "${var.environment}-silver-cleaner-errors"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -260,12 +247,7 @@ resource "aws_cloudwatch_event_rule" "silver_weekly_trigger" {
   description         = "Trigger silver cleaning Lambda weekly, 30 min after the bronze collector"
   schedule_expression = "cron(30 12 ? * SUN *)"
 
-  tags = {
-    Name        = "${var.environment}-silver-cleaner-weekly"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 resource "aws_cloudwatch_event_target" "silver_lambda_target" {

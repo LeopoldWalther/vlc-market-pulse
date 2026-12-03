@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "storage" }
+}
+
 terraform {
   required_version = ">= 1.2, < 2.0"
 
@@ -12,12 +19,7 @@ terraform {
 resource "aws_s3_bucket" "listings" {
   bucket = "${var.environment}-vlc-real-estate-analytics-listings"
 
-  tags = {
-    Name        = "${var.environment}-vlc-real-estate-analytics-listings"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # resource "aws_s3_bucket_versioning" "listings_versioning" {

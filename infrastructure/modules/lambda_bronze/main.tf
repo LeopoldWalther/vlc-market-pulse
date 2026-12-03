@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "bronze" }
+}
+
 terraform {
   required_version = ">= 1.2, < 2.0"
 
@@ -68,11 +75,7 @@ resource "aws_iam_role" "lambda_role" {
     ]
   })
 
-  tags = {
-    Name        = "${var.environment}-idealista-collector-lambda-role"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-  }
+  tags = local.tags
 }
 
 # Policy for CloudWatch Logs
@@ -229,12 +232,7 @@ resource "aws_lambda_function" "idealista_collector" {
     create_before_destroy = true
   }
 
-  tags = {
-    Name        = "${var.environment}-idealista-collector"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # CloudWatch Log Group
@@ -242,12 +240,7 @@ resource "aws_cloudwatch_log_group" "lambda_logs" {
   name              = "/aws/lambda/${aws_lambda_function.idealista_collector.function_name}"
   retention_in_days = 30
 
-  tags = {
-    Name        = "${var.environment}-idealista-collector-logs"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # EventBridge rule to trigger Lambda weekly (every Sunday at 12:00 UTC)
@@ -258,12 +251,7 @@ resource "aws_cloudwatch_event_rule" "weekly_trigger" {
   description         = "Trigger Idealista listings collector weekly"
   schedule_expression = "cron(0 12 ? * SUN *)" # Every Sunday at 12:00 UTC
 
-  tags = {
-    Name        = "${var.environment}-idealista-collector-weekly"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # EventBridge target
