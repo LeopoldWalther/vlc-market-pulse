@@ -62,6 +62,14 @@ repos:
         pass_filenames: false
         always_run: false
 
+      # Cross-repo AWS tag convention (FEATURE-020)
+      - id: tag-convention
+        name: AWS tag convention
+        entry: python3 dev/tools/check_tag_convention.py infrastructure
+        language: system
+        files: ^infrastructure/.*\.tf$
+        pass_filenames: false
+
       # Run Vitest for frontend JS changes
       - id: vitest
         name: vitest

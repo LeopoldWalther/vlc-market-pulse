@@ -30,7 +30,7 @@ technical_plan:
         Tests in dev/tools/tests/ against fixture .tf snippets. Run the tests in
         terraform-validate.yml and add dev/** to its PR paths (review M1). Do NOT run the checker
         against infrastructure/ yet (review H1).
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 1
       depends_on: []
@@ -70,7 +70,7 @@ technical_plan:
         tags = { Component = "terraform-state" } on the state bucket. Run terraform plan in both
         stacks and show the owner the full plan. Apply locally only after the owner approves each
         plan (review M2: one PR, two approvals). shared/github-oidc is never applied from CI.
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 1
       depends_on: []
@@ -111,7 +111,7 @@ technical_plan:
         modules/lambda_bronze, so the dev smoke job runs the full dev pipeline exactly once.
         Before merge: PR plan comment for dev and prod shows only in-place tag updates, and the
         owner approves the merge (merge = dev apply). Merge on a weekday.
-      status: "not_started"
+      status: "done"
       complexity: "medium"
       estimated_hours: 1.5
       depends_on: ["20.2"]
@@ -160,7 +160,7 @@ technical_plan:
         after reading the plan. Never start the prod state machine by hand. Then wire
         check_tag_convention.py against infrastructure/ into terraform-validate.yml and
         pre-commit (review H1), now that the tree is compliant.
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 0.5
       depends_on: ["20.1", "20.3"]
