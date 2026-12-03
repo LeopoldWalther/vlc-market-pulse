@@ -12,11 +12,6 @@ resource "aws_iam_openid_connect_provider" "github_actions" {
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
-
-  tags = {
-    Name      = "github-actions-oidc"
-    ManagedBy = "terraform"
-  }
 }
 
 # ---------------------------------------------------------------------------
@@ -172,11 +167,6 @@ resource "aws_iam_role" "github_actions_deploy" {
   name               = "github-actions-deploy"
   assume_role_policy = data.aws_iam_policy_document.github_actions_trust.json
   description        = "Assumed by GitHub Actions via OIDC; scoped to deploy workflows only."
-
-  tags = {
-    Name      = "github-actions-deploy"
-    ManagedBy = "terraform"
-  }
 }
 
 resource "aws_iam_role_policy" "github_actions_deploy" {
@@ -376,11 +366,6 @@ resource "aws_iam_policy" "vlc_workload_boundary" {
   name        = "vlc-workload-boundary"
   description = "Permissions boundary for VLC Market Pulse workload roles (dev and prod)."
   policy      = data.aws_iam_policy_document.workload_boundary.json
-
-  tags = {
-    Name      = "vlc-workload-boundary"
-    ManagedBy = "terraform"
-  }
 }
 
 # ---------------------------------------------------------------------------
@@ -576,11 +561,6 @@ resource "aws_iam_role" "github_actions_plan" {
   assume_role_policy   = data.aws_iam_policy_document.github_actions_plan_trust.json
   description          = "Assumed by GitHub Actions pull-request workflows via OIDC; read-only terraform plan."
   max_session_duration = 3600
-
-  tags = {
-    Name      = "github-actions-plan"
-    ManagedBy = "terraform"
-  }
 }
 
 resource "aws_iam_role_policy" "github_actions_plan" {
@@ -1161,11 +1141,6 @@ resource "aws_iam_role" "github_actions_apply" {
   assume_role_policy   = data.aws_iam_policy_document.github_actions_apply_trust.json
   description          = "Assumed by GitHub Actions dev/prod environment jobs via OIDC; terraform apply for the environment stacks."
   max_session_duration = 3600
-
-  tags = {
-    Name      = "github-actions-apply"
-    ManagedBy = "terraform"
-  }
 }
 
 # Allow and guard-rail documents of the apply role, attached as managed
