@@ -8,6 +8,9 @@ on:
       - 'src/etl/**'
       - '.github/workflows/terraform-validate.yml'
       - '.github/workflows/_terraform.yml'
+      # Tag convention checker (FEATURE-020).
+      - 'dev/tools/check_tag_convention.py'
+      - 'dev/tools/tests/**'
   push:
     branches:
       - main
@@ -20,6 +23,26 @@ permissions:
   issues: write
 
 jobs:
+  # Unit tests for the tag convention checker (FEATURE-020). The checker itself runs
+  # against infrastructure/ only once the tree is compliant (task 20.4).
+  tag-checker-tests:
+    name: Tag checker tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Run checker tests
+        run: |
+          pip install pytest==8.0.0 pytest-cov==4.1.0
+          pytest dev/tools/tests/ --cov=check_tag_convention --cov-report=term --cov-fail-under=80
+
   validate:
     name: Validate Terraform
     runs-on: ubuntu-latest
