@@ -139,7 +139,8 @@ Pending owner confirmation (open question Q1).
   `aws iam list-role-tags` for the IAM roles: every resource of this repo carries
   `Project=vlc-housing`, `Repository`, `Environment`, `ManagedBy=terraform`, `Component`; none
   carries `valencia-real-estate` / `vlc-real-estate-analytics`. Update `CLAUDE.md` (new "Tagging"
-  section), `documentation/` infra docs, `dev/plans/README.md`. Reply to the oracle session with the
+  section), `documentation/` infra docs, `dev/plans/README.md`. Owner activates `Repository` and `Component` as cost
+  allocation tags in Billing. Reply to the oracle session with the
   result.
 
 ## Files
@@ -184,10 +185,10 @@ run (external quota, not money). Budget target (< $5/month) unaffected.
 
 | # | Question / risk | Proposal |
 |---|---|---|
-| Q1 | Remove `Name` everywhere? None of our services shows it as a label. | Yes, remove (owner to confirm). |
+| Q1 | Remove `Name` everywhere? None of our services shows it as a label. | Yes, remove. The oracle session confirms this matches the convention; owner sign-off at review. |
 | Q2 | Use `Component` at all? It is optional. | Yes — answers "what does each layer cost". |
 | Q3 | Legacy `updateListingsweekly` rule and `idealistaLambdaS3` role (outside Terraform). | Separate cleanup (delete after checking they are unused), not retag. |
-| Q4 | Cost Explorer: `Project` must be **activated as a cost allocation tag** in Billing. | Owned by `vlc-housing-oracle` with the budget — confirm there. |
+| Q4 | Cost Explorer: tags must be **activated as cost allocation tags** in Billing. | Resolved 2026-12-03 (oracle session): `Project`, `project`, `Environment` already active. `Repository` and `Component` can only be activated once resources carry them → owner's Billing step after 20.5, listed in 20.6. |
 | R1 | Plan shows a replacement (e.g. provider quirk). | Hard stop, investigate; never apply a `-/+`. |
 | R2 | Apply role lacks a tag action for a newly tagged type. | Caught in 20.1 by simulation; fix in `shared/github-oidc` (local apply) before 20.4. |
 | R3 | Idealista quota from the dev smoke run. | One PR for all modules, merge mid-week. |
@@ -197,3 +198,6 @@ run (external quota, not money). Budget target (< $5/month) unaffected.
 
 - **2026-12-03** — Plan drafted by `/architect` at the request of the `vlc-market-oracle` session
   (owner decision of the same day). Not reviewed, nothing applied.
+- **2026-12-03** — Oracle session feedback: design matches the convention; Q4 resolved
+  (`Project`/`Environment` already active as cost allocation tags; `Repository`/`Component` are an
+  owner Billing step after the applies).
