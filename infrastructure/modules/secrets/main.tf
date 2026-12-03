@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "storage" }
+}
+
 terraform {
   required_version = ">= 1.7, < 2.0"
 
@@ -20,12 +27,7 @@ resource "aws_secretsmanager_secret" "idealista_credentials_lvw" {
 
   recovery_window_in_days = 7
 
-  tags = {
-    Name        = "${var.environment}-idealista-lvw-credentials"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 resource "aws_secretsmanager_secret" "idealista_credentials_pmv" {
@@ -34,10 +36,5 @@ resource "aws_secretsmanager_secret" "idealista_credentials_pmv" {
 
   recovery_window_in_days = 7
 
-  tags = {
-    Name        = "${var.environment}-idealista-pmv-credentials"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }

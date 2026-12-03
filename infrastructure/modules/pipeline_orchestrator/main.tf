@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "orchestration" }
+}
+
 terraform {
   required_version = ">= 1.2, < 2.0"
 
@@ -57,12 +64,7 @@ resource "aws_sfn_state_machine" "medallion_pipeline" {
     level                  = "ALL"
   }
 
-  tags = {
-    Name        = "${var.environment}-medallion-pipeline"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 
   depends_on = [aws_iam_role_policy.sfn_execution]
 }
@@ -75,12 +77,7 @@ resource "aws_cloudwatch_log_group" "sfn_logs" {
   name              = "/aws/vendedlogs/states/${var.environment}-medallion-pipeline"
   retention_in_days = 30
 
-  tags = {
-    Name        = "${var.environment}-medallion-pipeline-logs"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -111,12 +108,7 @@ resource "aws_iam_role" "sfn_execution" {
     ]
   })
 
-  tags = {
-    Name        = "${var.environment}-medallion-pipeline-sfn-role"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 resource "aws_iam_role_policy" "sfn_execution" {
@@ -228,12 +220,7 @@ resource "aws_iam_role" "scheduler_trigger" {
     ]
   })
 
-  tags = {
-    Name        = "${var.environment}-medallion-pipeline-scheduler-role"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 resource "aws_iam_role_policy" "scheduler_trigger" {

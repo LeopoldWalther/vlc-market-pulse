@@ -1,3 +1,10 @@
+# Cross-repo tag convention (FEATURE-020): Project, Repository, Environment and
+# ManagedBy come from the root's provider default_tags; this module adds only its
+# Component so cost can be split by pipeline layer.
+locals {
+  tags = { Component = "pipeline-health" }
+}
+
 terraform {
   required_version = ">= 1.2, < 2.0"
 
@@ -73,12 +80,7 @@ resource "aws_iam_role" "pipeline_health_lambda_role" {
     ]
   })
 
-  tags = {
-    Name        = "${var.environment}-pipeline-health-lambda-role"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # CloudWatch Logs write access — this Lambda's OWN log group only.
@@ -221,12 +223,7 @@ resource "aws_lambda_function" "pipeline_health" {
     create_before_destroy = true
   }
 
-  tags = {
-    Name        = "${var.environment}-pipeline-health"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -236,12 +233,7 @@ resource "aws_cloudwatch_log_group" "pipeline_health_lambda_logs" {
   name              = "/aws/lambda/${aws_lambda_function.pipeline_health.function_name}"
   retention_in_days = 30
 
-  tags = {
-    Name        = "${var.environment}-pipeline-health-logs"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 # ---------------------------------------------------------------------------
@@ -257,12 +249,7 @@ resource "aws_cloudwatch_event_rule" "pipeline_health_weekly_trigger" {
   description         = "Trigger pipeline health Lambda weekly, 15 min after the gold aggregator"
   schedule_expression = "cron(0 13 ? * SUN *)"
 
-  tags = {
-    Name        = "${var.environment}-pipeline-health-weekly"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Project     = "valencia-real-estate"
-  }
+  tags = local.tags
 }
 
 resource "aws_cloudwatch_event_target" "pipeline_health_lambda_target" {

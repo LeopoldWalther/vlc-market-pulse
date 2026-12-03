@@ -176,6 +176,8 @@ resource "aws_acm_certificate" "frontend" {
   lifecycle {
     create_before_destroy = true
   }
+
+  tags = { Component = "frontend" }
 }
 
 resource "aws_route53_record" "frontend_cert_validation" {

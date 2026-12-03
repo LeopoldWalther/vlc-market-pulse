@@ -14,6 +14,13 @@ terraform {
 
 provider "aws" {
   region = var.aws_region
+
+  # Cross-repo tag convention (FEATURE-020): every VLC resource carries these keys,
+  # so all VLC cost falls under the budget filter Project=vlc-housing. Modules add
+  # only Component.
+  default_tags {
+    tags = local.default_tags
+  }
 }
 
 # CRITICAL: ACM certificates used with CloudFront MUST be provisioned in
@@ -22,4 +29,20 @@ provider "aws" {
 provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
+
+  # Cross-repo tag convention (FEATURE-020): every VLC resource carries these keys,
+  # so all VLC cost falls under the budget filter Project=vlc-housing. Modules add
+  # only Component.
+  default_tags {
+    tags = local.default_tags
+  }
+}
+
+locals {
+  default_tags = {
+    Project     = "vlc-housing"
+    Repository  = "LeopoldWalther/vlc-market-pulse"
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
 }
