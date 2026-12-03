@@ -107,11 +107,31 @@ where they remove duplication or coupling — never for their own sake. See
 | Workflow | Trigger | Purpose |
 |---|---|---|
 | `python-test.yml` | Push / PR | Run pytest, mypy, ruff, black |
-| `terraform-validate.yml` | Push / PR | `terraform fmt -check` + `terraform validate`; on PRs a read-only plan for dev and prod as a PR comment |
+| `terraform-validate.yml` | Push / PR | `terraform fmt -check` + `terraform validate` + AWS tag convention check; on PRs a read-only plan for dev and prod as a PR comment |
 | `terraform-deploy.yml` | Merge to main / manual | Apply dev on merge and smoke-test it; apply prod on manual dispatch after approval |
 | `deploy-frontend.yml` | Manual | Upload the frontend and invalidate CloudFront |
 
 See `documentation/CI_CD.md` for the roles, the deployment flow and the steps that stay local.
+
+### AWS Tagging Convention
+
+One tag convention for all VLC repositories (owner decision 2026-12-03); all VLC cost falls under
+the budget filter `Project=vlc-housing`, declared in `vlc-housing-oracle` (this repo declares no
+budget). Keys are PascalCase and case-sensitive.
+
+| Key | Value | Set where |
+|---|---|---|
+| `Project` | `vlc-housing` | provider `default_tags` in every root |
+| `Repository` | `LeopoldWalther/vlc-market-pulse` | provider `default_tags` |
+| `Environment` | `dev` / `prod` / `shared` | provider `default_tags` |
+| `ManagedBy` | `terraform` | provider `default_tags` |
+| `Component` | `bronze`, `silver`, `gold`, `orchestration`, `pipeline-health`, `storage`, `alerting`, `frontend`, `ci`, `terraform-state` | `locals { tags = { Component = … } }` per module |
+
+- Every `provider "aws"` block (including the `us_east_1` alias) needs `default_tags`.
+- Resource tag maps set only `Component`; never `Name` (no service here displays it) and no other
+  cost/ownership keys.
+- Enforced by `dev/tools/check_tag_convention.py` (pre-commit + `terraform-validate.yml`).
+- Tag changes must plan as in-place updates only; any replacement is a stop.
 
 ## Tech Stack
 
