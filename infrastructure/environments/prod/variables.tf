@@ -5,9 +5,14 @@ variable "aws_region" {
 }
 
 variable "environment" {
-  description = "Environment name (dev, staging, prod)"
+  description = "Environment name; also the Environment tag (dev or prod)"
   type        = string
   default     = "prod"
+
+  validation {
+    condition     = contains(["dev", "prod"], var.environment)
+    error_message = "environment must be dev or prod (tag convention, FEATURE-020)."
+  }
 }
 
 variable "notification_email" {
