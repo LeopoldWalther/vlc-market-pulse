@@ -124,7 +124,7 @@ budget). Keys are PascalCase and case-sensitive.
 | `Project` | `vlc-housing` | provider `default_tags` in every root |
 | `Repository` | `LeopoldWalther/vlc-market-pulse` | provider `default_tags` |
 | `Environment` | `dev` / `prod` / `shared` | provider `default_tags` |
-| `ManagedBy` | `terraform` | provider `default_tags` |
+| `ManagedBy` | `terraform` (`manual` for the few resources outside Terraform, e.g. the Idealista SSM parameters) | provider `default_tags` |
 | `Component` | `bronze`, `silver`, `gold`, `orchestration`, `pipeline-health`, `storage`, `alerting`, `frontend`, `ci`, `terraform-state` | `locals { tags = { Component = … } }` per module |
 
 - Every `provider "aws"` block (including the `us_east_1` alias) needs `default_tags`.
@@ -132,6 +132,8 @@ budget). Keys are PascalCase and case-sensitive.
   cost/ownership keys.
 - Enforced by `dev/tools/check_tag_convention.py` (pre-commit + `terraform-validate.yml`).
 - Tag changes must plan as in-place updates only; any replacement is a stop.
+- Cost allocation tag activation and the budget filter are owned by `lw-shared-aws-infra`; never
+  activate tags by hand in Billing.
 
 ## Tech Stack
 
