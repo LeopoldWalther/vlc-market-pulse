@@ -64,8 +64,12 @@ the checker tests and `python dev/tools/check_tag_convention.py infrastructure` 
 infrastructure PR; the same check runs as a pre-commit hook. See the tagging section in
 `CLAUDE.md` for the allowed values.
 
-After a new tag key first appears on resources, it has to be activated once as a cost allocation
-tag in the Billing console before Cost Explorer and budgets can filter by it.
+Cost allocation tags and the `Project=vlc-housing` budget filter are managed only by the
+`lw-shared-aws-infra` repository (Terraform). Never activate tags by hand in the Billing console;
+a new tag key goes to that repository.
+
+The few resources outside Terraform (the four Idealista SSM parameters, see FEATURE-019) carry the
+same keys with `ManagedBy=manual`, set once with the AWS CLI.
 
 ## IAM roles for GitHub Actions
 

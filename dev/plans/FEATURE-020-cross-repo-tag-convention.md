@@ -1,7 +1,7 @@
 # FEATURE-020 — Adopt the cross-repo AWS tag convention
 
-**Status:** 🟡 In progress · **Effort:** S–M (~5–6 h) · **Priority:** Medium
-**Branch root:** `feature/cross-repo-tag-convention` · **Created:** 2026-12-03 · **Updated:** 2026-12-03
+**Status:** 🟢 Complete · **Effort:** S–M (~5–6 h) · **Priority:** Medium
+**Branch root:** `feature/cross-repo-tag-convention` · **Created:** 2026-12-03 · **Updated:** 2026-12-07
 
 > Authored by `/architect`. Reviewed by `/reviewer` (see `dev/reviews/REVIEW-FEATURE-020.md`).
 > Implemented by `/implementer` from `dev/plans/technical/FEATURE-020-technical-plan.yaml`
@@ -221,6 +221,18 @@ run (external quota, not money). Budget target (< $5/month) unaffected.
 - **2026-12-03** — 20.4: checker enforced on `infrastructure/` in `terraform-validate` and
   pre-commit.
 - **2026-12-03** — 20.5 docs: tagging section in `CLAUDE.md` and `documentation/CI_CD.md`.
-  **Open:** confirm the scheduled prod run of Sunday 2026-12-06 (first after the retag), then set
-  20.5 and the feature to complete; owner activates `Repository` and `Component` as cost allocation
-  tags in Billing.
+  Open at that point: the first scheduled prod run after the retag.
+- **2026-12-05** — Follow-up (PR #79, hint from `lw-shared-aws-infra`): `var.environment` in the dev
+  and prod roots no longer describes `staging`; a `validation` block allows only `dev` or `prod`.
+  Plans empty, dev deploy green.
+- **2026-12-06** — `lw-shared-aws-infra` activated `Repository` and `Component` as cost allocation
+  tags via Terraform; it alone manages activation and the `Project=vlc-housing` budget filter
+  (no manual Billing step).
+- **2026-12-06** — Resources outside Terraform: the four Idealista SSM parameters tagged with the
+  full set and `ManagedBy=manual` (owner approved the value; `Component=bronze`). Legacy resources
+  of the pre-Terraform Lambda deleted on the owner's go: EventBridge rule `updateListingsweekly`,
+  IAM roles `idealistaLambdaS3` (FullAccess policies) and `getValencianListings-role-gmj22hqc`, its
+  customer-managed policy and the log group `/aws/lambda/getValencianListings`. Lambda layer
+  `requests_Layer` (untaggable, unused) kept. Scheduler schedules and Lambda layers cannot be tagged.
+- **2026-12-07** — Scheduled prod run of 2026-12-06 13:00 CET SUCCEEDED (first after the retag),
+  bronze sale/rent files written. 20.5 done; feature complete.

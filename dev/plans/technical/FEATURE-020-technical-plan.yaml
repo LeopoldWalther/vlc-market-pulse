@@ -195,7 +195,7 @@ technical_plan:
         section to CLAUDE.md and documentation/CI_CD.md; set FEATURE-020 to complete in the plan
         and dev/plans/README.md. Remind the owner to activate Repository and Component as cost
         allocation tags in Billing; report the result to the vlc-market-oracle session.
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 0.5
       depends_on: ["20.4"]
