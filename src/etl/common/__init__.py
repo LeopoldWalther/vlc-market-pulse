@@ -14,7 +14,6 @@ from common.notifier import InMemoryNotifier, Notifier, SnsNotifier
 from common.object_store import InMemoryObjectStore, ObjectStore, S3ObjectStore
 from common.secrets_provider import (
     InMemorySecretsProvider,
-    SecretsManagerProvider,
     SecretsProvider,
     SsmParameterProvider,
 )
@@ -26,7 +25,6 @@ __all__ = [
     "Notifier",
     "ObjectStore",
     "S3ObjectStore",
-    "SecretsManagerProvider",
     "SecretsProvider",
     "SnsNotifier",
     "SsmParameterProvider",

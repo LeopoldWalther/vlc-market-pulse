@@ -248,3 +248,9 @@ completed one scheduled run on the new path.
   (`*_20261122_120013_*.json`). The `prod-idealista-collector` log shows `Retrieving credentials`
   (the SSM provider) with no errors. **Next:** 19.6 only after the owner's go (it schedules the
   four Secrets Manager secrets for deletion).
+- **2026-12-08** — 19.6 on the owner's go: `idealista_secrets` module call, the two `removed`
+  blocks, the four `idealista_secret_*` outputs and `infrastructure/modules/secrets` removed;
+  `SecretsManagerProvider`, its tests, its export and the `secretsmanager` moto/stub extras removed.
+  Local plans: dev and prod each `0 to add, 0 to change, 2 to destroy` (exactly the two secrets,
+  7-day recovery window). pytest 279 passed, coverage 90 %. **Next:** dev apply on merge, prod
+  dispatch, then confirm the four secrets are scheduled for deletion; 19.7 after that.
