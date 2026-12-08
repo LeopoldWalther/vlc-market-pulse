@@ -1,17 +1,19 @@
 # ---------------------------------------------------------------------------
-# GitHub Actions OIDC provider — account-global, created once.
-#
-# GitHub's OIDC issuer publishes a JSON Web Key Set at:
-# https://token.actions.githubusercontent.com/.well-known/openid-configuration
-#
-# The thumbprint below is GitHub's root CA thumbprint for the OIDC endpoint.
-# AWS now auto-fetches and rotates thumbprints for recognised OIDC providers,
-# but at least one value must be supplied in the resource arguments.
+# GitHub Actions OIDC provider — account-global, read only.
 # ---------------------------------------------------------------------------
-resource "aws_iam_openid_connect_provider" "github_actions" {
-  url             = "https://token.actions.githubusercontent.com"
-  client_id_list  = ["sts.amazonaws.com"]
-  thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
+# The provider is an account-wide singleton used by every repository; it is managed by
+# lw-shared-aws-infra. This stack only reads it.
+data "aws_iam_openid_connect_provider" "github_actions" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+# Hand over without destroying: drop the provider from this state, keep it in AWS.
+removed {
+  from = aws_iam_openid_connect_provider.github_actions
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # ---------------------------------------------------------------------------
@@ -62,7 +64,7 @@ data "aws_iam_policy_document" "github_actions_trust" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github_actions.arn]
+      identifiers = [data.aws_iam_openid_connect_provider.github_actions.arn]
     }
 
     condition {
@@ -461,7 +463,7 @@ data "aws_iam_policy_document" "github_actions_plan_trust" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github_actions.arn]
+      identifiers = [data.aws_iam_openid_connect_provider.github_actions.arn]
     }
 
     condition {
@@ -690,7 +692,7 @@ data "aws_iam_policy_document" "github_actions_apply_trust" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github_actions.arn]
+      identifiers = [data.aws_iam_openid_connect_provider.github_actions.arn]
     }
 
     condition {
@@ -1064,7 +1066,7 @@ data "aws_iam_policy_document" "github_actions_apply_deny" {
     resources = [
       local.boundary_policy_id,
       "arn:aws:iam::${local.account_id}:role/github-actions-*",
-      aws_iam_openid_connect_provider.github_actions.arn,
+      data.aws_iam_openid_connect_provider.github_actions.arn,
     ]
   }
 
