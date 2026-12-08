@@ -52,7 +52,7 @@ IDEALISTA_SEARCH_PARAMS: Dict[str, Any] = {
     "language": "en",
     "country": "es",
     "base_url": "https://api.idealista.com/3.5/",
-    # Credential-set labels: which Secrets Manager credential set is used
+    # Credential-set labels: which credential set (SSM parameter) is used
     # for each operation. Public-safe (no secret values).
     "sale_credential_label": "LVW",
     "rent_credential_label": "PMV",

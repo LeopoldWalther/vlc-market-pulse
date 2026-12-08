@@ -231,7 +231,7 @@ technical_plan:
         a revert). Code: remove SecretsManagerProvider, its tests, its export and the
         secretsmanager moto extra. Must not touch src/etl/data_collection/ or
         modules/lambda_bronze/ (review L2: those paths trigger a full dev pipeline run).
-      status: "in_progress"
+      status: "done"
       complexity: "low"
       estimated_hours: 1
       depends_on: ["19.5"]
@@ -281,7 +281,7 @@ technical_plan:
         documentation/CI_CD.md, src/etl/README.md, src/etl/tests/README.md; comment in
         src/etl/common/search_config.py. Correct the Terraform reasoning in the feature plan
         (review M5). Mark FEATURE-019 complete.
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 1.25
       depends_on: ["19.6"]

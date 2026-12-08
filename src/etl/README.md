@@ -4,7 +4,7 @@ Modern, production-ready Lambda function for collecting Valencia real estate lis
 
 ## Features
 
-- **Secure Credential Management**: Uses AWS Secrets Manager for API credentials
+- **Secure Credential Management**: Reads API credentials from SSM Parameter Store (`SecureString`)
 - **Clean Architecture**: Modular design with proper separation of concerns
 - **Error Handling**: Comprehensive error handling with custom exceptions
 - **Logging**: Structured logging for CloudWatch Logs
@@ -21,11 +21,11 @@ Modern, production-ready Lambda function for collecting Valencia real estate lis
 
 ### Dependencies
 - `requests`: HTTP library for API calls
-- `boto3`: AWS SDK for Python (S3 and Secrets Manager)
+- `boto3`: AWS SDK for Python (S3 and SSM Parameter Store)
 
 ### IAM Permissions
 - **S3**: PutObject on listings bucket
-- **Secrets Manager**: GetSecretValue for API credentials
+- **SSM / KMS**: `GetParameter` on the two credential parameters, `Decrypt` via SSM
 - **CloudWatch Logs**: Write logs
 
 ## Files
@@ -52,8 +52,8 @@ infrastructure/
 
 Environment variables (set by Terraform):
 - `S3_BUCKET`: Target S3 bucket for listings
-- `SECRET_NAME_LVW`: Secrets Manager secret for Leopold's credentials
-- `SECRET_NAME_PMV`: Secrets Manager secret for Paula's credentials
+- `SECRET_NAME_LVW`: SSM parameter name for Leopold's credentials
+- `SECRET_NAME_PMV`: SSM parameter name for Paula's credentials
 - `AWS_REGION`: AWS region (eu-central-1)
 
 ## Search Parameters
@@ -103,7 +103,7 @@ Listings are stored in S3 with the following naming convention:
 
 ### Changes from Legacy Function
 
-1. **Credentials**: Moved from hardcoded to AWS Secrets Manager
+1. **Credentials**: Moved from hardcoded to AWS Secrets Manager, then to SSM Parameter Store (FEATURE-019)
 2. **Python Version**: Upgraded from Python 3.x to Python 3.12
 3. **Code Quality**: Added type hints, error handling, logging
 4. **Configuration**: Moved to environment variables

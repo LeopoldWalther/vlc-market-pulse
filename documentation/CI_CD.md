@@ -49,7 +49,7 @@ hand:
 | Step | When | Command |
 |---|---|---|
 | Apply `infrastructure/shared/github-oidc` | after every change to the CI roles or the workload boundary | `terraform plan -out=apply.plan && terraform apply apply.plan`, then `python simulate_apply_role.py --role github-actions-apply` |
-| Rotate Idealista credentials | on expiry or leak | `aws secretsmanager put-secret-value` (README, "Rotating Idealista credentials") |
+| Rotate Idealista credentials | on expiry or leak | `aws ssm put-parameter --overwrite` (README, "Rotating Idealista credentials") |
 | Apply `infrastructure/bootstrap` | once per account | `terraform apply` |
 
 A change to the CI roles is not live until it is applied locally. If a workflow fails with
@@ -184,8 +184,9 @@ records in `leopoldwalther.com`.
 - No IAM writes on `role/github-actions-*`, the OIDC provider or the boundary
   policy (reads stay allowed — the environments look the boundary up by name).
 - No customer-managed policies and no policy attachments.
-- No `secretsmanager:GetSecretValue` / `PutSecretValue` — credential values are
-  rotated by the owner (see README, "Rotating Idealista credentials").
+- No access to the credential parameters in SSM Parameter Store — values are
+  rotated by the owner (see README, "Rotating Idealista credentials"). The old
+  Secrets Manager value denies stay as defence in depth.
 - No access to old state versions (`s3:GetObjectVersion`): versions from before
   FEATURE-018 task 18.2 contain plaintext credentials. No access to the
   `vlc-state/shared/*` state and no state-bucket configuration changes.
@@ -231,6 +232,7 @@ Result (2026-11-14, `--role github-actions-apply` against the deployed role, 34/
 | `iam:PassRole` | `role/dev-silver-cleaner-lambda-role` (+ctx) | deny | implicitDeny |
 | `secretsmanager:GetSecretValue` | `prod/idealista/lvw-api-credentials-x` | deny | explicitDeny |
 | `secretsmanager:PutSecretValue` | `prod/idealista/lvw-api-credentials-x` | deny | explicitDeny |
+| `secretsmanager:DeleteSecret` | `prod/idealista/lvw-api-credentials-x` | deny | implicitDeny |
 | `ssm:GetParameter` | `parameter/vlc-market-pulse/prod/idealista/lvw-api-credentials` | explicit-deny | explicitDeny ¹ |
 | `ssm:PutParameter` | `parameter/vlc-market-pulse/prod/idealista/lvw-api-credentials` | explicit-deny | explicitDeny ¹ |
 | `s3:PutObject` | `vlc-real-estate-analytics-tf-state/vlc-state/shared/github-oidc/terraform.tfstate` | deny | explicitDeny |
