@@ -2,9 +2,8 @@
 Secrets edge interface + adapters for the ETL pipeline.
 
 Defines the :class:`SecretsProvider` Protocol (Abstraction / Dependency
-Inversion), the boto3-backed production adapters
-:class:`SecretsManagerProvider` and :class:`SsmParameterProvider` (Adapter
-pattern) and the :class:`InMemorySecretsProvider` test fake (Polymorphism —
+Inversion), the boto3-backed production adapter
+:class:`SsmParameterProvider` (Adapter pattern) and the :class:`InMemorySecretsProvider` test fake (Polymorphism —
 all interchangeable behind the same Protocol).
 """
 
@@ -35,66 +34,14 @@ class SecretsProvider(Protocol):
         ...
 
 
-class SecretsManagerProvider:
-    """
-    boto3-backed :class:`SecretsProvider` adapter for AWS Secrets Manager.
-
-    Adapter pattern: wraps the vendor SDK behind the project-owned
-    Protocol. Encapsulation: the client is private; callers only see
-    :meth:`get_secret`.
-    """
-
-    def __init__(self, secrets_client: object | None = None) -> None:
-        """
-        Args:
-            secrets_client: Optional pre-built boto3 Secrets Manager
-                client (injected in tests via moto). Created lazily from
-                boto3 when omitted.
-        """
-        # boto3 stays inside the adapter (Dependency Inversion).
-        import boto3
-
-        self._client = (
-            secrets_client
-            if secrets_client is not None
-            else boto3.client("secretsmanager")
-        )
-
-    def get_secret(self, name: str) -> Dict[str, str]:
-        """
-        Fetch and JSON-decode the secret string stored under *name*.
-
-        Args:
-            name: Secrets Manager secret name or ARN.
-
-        Returns:
-            The secret's key/value mapping.
-
-        Raises:
-            SecretError: When retrieval or JSON decoding fails.
-        """
-        import botocore.exceptions
-
-        try:
-            response = self._client.get_secret_value(SecretId=name)  # type: ignore[attr-defined]
-            secret: Dict[str, str] = json.loads(response["SecretString"])
-            return secret
-        except botocore.exceptions.ClientError as exc:
-            logger.error("Error retrieving secret %s: %s", name, exc)
-            raise SecretError(f"Failed to retrieve credentials: {exc}") from exc
-        except (json.JSONDecodeError, KeyError) as exc:
-            logger.error("Malformed secret payload for %s: %s", name, exc)
-            raise SecretError(f"Malformed secret payload: {exc}") from exc
-
-
 class SsmParameterProvider:
     """
     boto3-backed :class:`SecretsProvider` adapter for SSM Parameter Store.
 
     Adapter pattern: wraps the vendor SDK behind the project-owned
     Protocol. Each credential set is one ``SecureString`` parameter whose
-    value is a JSON object, so the contract matches
-    :class:`SecretsManagerProvider` (Liskov Substitution). Encapsulation:
+    value is a JSON object, so the contract matches the in-memory fake
+    (Liskov Substitution). Encapsulation:
     the client is private; callers only see :meth:`get_secret`.
     """
 
@@ -153,7 +100,7 @@ class InMemorySecretsProvider:
     """
     Dict-backed :class:`SecretsProvider` fake for unit tests.
 
-    Polymorphism: interchangeable with :class:`SecretsManagerProvider`
+    Polymorphism: interchangeable with :class:`SsmParameterProvider`
     behind the shared Protocol.
     """
 

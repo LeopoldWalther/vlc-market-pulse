@@ -231,7 +231,7 @@ technical_plan:
         a revert). Code: remove SecretsManagerProvider, its tests, its export and the
         secretsmanager moto extra. Must not touch src/etl/data_collection/ or
         modules/lambda_bronze/ (review L2: those paths trigger a full dev pipeline run).
-      status: "not_started"
+      status: "in_progress"
       complexity: "low"
       estimated_hours: 1
       depends_on: ["19.5"]

@@ -8,28 +8,6 @@ output "listings_bucket_arn" {
   value       = module.listings_bucket.listings_bucket_arn
 }
 
-output "idealista_secret_name_lvw" {
-  description = "Name of the AWS Secrets Manager secret for LVW's Idealista credentials"
-  value       = module.idealista_secrets.secret_name_lvw
-}
-
-output "idealista_secret_name_pmv" {
-  description = "Name of the AWS Secrets Manager secret for PMV's Idealista credentials"
-  value       = module.idealista_secrets.secret_name_pmv
-}
-
-output "idealista_secret_arn_lvw" {
-  description = "ARN of the AWS Secrets Manager secret for LVW's Idealista credentials"
-  value       = module.idealista_secrets.secret_arn_lvw
-  sensitive   = true
-}
-
-output "idealista_secret_arn_pmv" {
-  description = "ARN of the AWS Secrets Manager secret for PMV's Idealista credentials"
-  value       = module.idealista_secrets.secret_arn_pmv
-  sensitive   = true
-}
-
 output "lambda_function_name" {
   description = "Name of the Idealista collector Lambda function"
   value       = module.idealista_collector.function_name
