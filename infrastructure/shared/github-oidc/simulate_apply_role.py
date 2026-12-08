@@ -111,6 +111,13 @@ CASES: List[Tuple[str, str, List[str], str]] = [
         [],
         "deny",
     ),
+    # FEATURE-019: Secrets Manager is gone; the apply role keeps no secret writes.
+    (
+        "secretsmanager:DeleteSecret",
+        f"arn:aws:secretsmanager:eu-central-1:{ACCT}:secret:prod/idealista/lvw-api-credentials-x",
+        [],
+        "deny",
+    ),
     (
         "ssm:GetParameter",
         f"arn:aws:ssm:eu-central-1:{ACCT}:parameter/vlc-market-pulse/prod/idealista/lvw-api-credentials",

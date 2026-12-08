@@ -32,7 +32,7 @@ pytest tests/test_idealista_collector.py::TestSearchConfig::test_build_url_sale
 
 - `test_idealista_collector.py` - Main test suite covering:
   - SearchConfig class
-  - Secret retrieval from Secrets Manager
+  - Credential retrieval (in-memory secrets provider)
   - OAuth token generation
   - API querying
   - Operation processing (pagination)
@@ -40,7 +40,7 @@ pytest tests/test_idealista_collector.py::TestSearchConfig::test_build_url_sale
 
 ## Mocking
 
-Tests use `moto` to mock AWS services (S3, Secrets Manager) and `unittest.mock` for requests library.
+Tests use `moto` to mock AWS services (S3, SSM Parameter Store) and `unittest.mock` for requests library.
 
 ## CI/CD Integration
 

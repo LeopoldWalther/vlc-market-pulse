@@ -1,7 +1,7 @@
 # FEATURE-019 — Move the Idealista credentials from Secrets Manager to SSM Parameter Store
 
-**Status:** 🟡 In progress · **Effort:** M (~8 h, reviewer estimate) · **Priority:** Low
-**Branch root:** `feature/ssm-parameter-store-credentials` · **Created:** 2026-11-14 · **Updated:** 2026-11-14
+**Status:** 🟢 Complete · **Effort:** M (~8 h, reviewer estimate) · **Priority:** Low
+**Branch root:** `feature/ssm-parameter-store-credentials` · **Created:** 2026-11-14 · **Updated:** 2026-12-08
 
 > Authored by `/architect`. Reviewed by `/reviewer` (see `dev/reviews/REVIEW-FEATURE-019.md`).
 > Implemented by `/implementer` from `dev/plans/technical/FEATURE-019-technical-plan.yaml`.
@@ -254,3 +254,18 @@ completed one scheduled run on the new path.
   Local plans: dev and prod each `0 to add, 0 to change, 2 to destroy` (exactly the two secrets,
   7-day recovery window). pytest 279 passed, coverage 90 %. **Next:** dev apply on merge, prod
   dispatch, then confirm the four secrets are scheduled for deletion; 19.7 after that.
+- **2026-12-08** — 19.6 applied: dev deploy
+  [run 48165563990](https://github.com/LeopoldWalther/vlc-market-pulse/actions/runs/48165563990)
+  (smoke test in direct mode, no pipeline run) and prod deploy
+  [run 48166128973](https://github.com/LeopoldWalther/vlc-market-pulse/actions/runs/48166128973).
+  All four secrets scheduled for deletion (recovery window until 2026-12-15). The CI plan also
+  showed in-place code updates of the four Lambdas, because `src/etl/common` is in every package.
+- **2026-12-08** — 19.7: `shared/github-oidc` applied locally (0/4/0): `IdealistaSecretsRead`
+  dropped from the boundary, the Secrets Manager read actions from the plan/read policies,
+  `SecretMetadata` and `apply_secret_arns` from the apply role; the value denies stay. Re-plan
+  empty; `simulate_apply_role.py --plan` and `--role github-actions-apply` 0 failures (new matrix
+  row `secretsmanager:DeleteSecret` → deny). `iam_action_inventory.sh --check` fixed (SSM sample
+  ARN, KMS context passed in one flag, `kms:ViaService` excluded) and passes. Docs moved to
+  Parameter Store; obsolete `dev/tools/migrate_idealista_credentials.sh` removed (its source
+  secrets are gone). The M5 reasoning was already corrected in the design section.
+  **FEATURE-019 complete.** The first scheduled prod run on the new Lambda code is 2026-12-13.

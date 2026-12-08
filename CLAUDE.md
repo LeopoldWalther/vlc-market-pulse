@@ -11,7 +11,7 @@
 - **Historical Time-Series** — Append-only JSON storage in S3 for long-term market trend analysis
 - **Medallion Architecture** — Raw API responses land in a bronze layer (`bronze/idealista/` S3 prefix)
 - **Multi-Environment** — Separate `dev` and `prod` Terraform-managed environments
-- **Secure Credential Management** — Two API credential sets (LVW + PMV) stored in AWS Secrets Manager
+- **Secure Credential Management** — Two API credential sets (LVW + PMV) stored in SSM Parameter Store (`SecureString`)
 - **Serverless & Cost-Efficient** — Estimated < $5/month across both environments
 
 ### Search Parameters
@@ -31,8 +31,8 @@
          │
          ▼
 ┌──────────────────┐       ┌───────────────────────┐
-│  Lambda Function │──────▶│  AWS Secrets Manager  │
-│  Python 3.12     │       │  (LVW + PMV API creds) │
+│  Lambda Function │──────▶│  SSM Parameter Store  │
+│  Python 3.12     │       │  (LVW + PMV API creds)│
 │  256 MB / 900 s  │       └───────────────────────┘
 └────────┬─────────┘
          │  OAuth2 token request
@@ -64,7 +64,6 @@ infrastructure/
 ├── modules/
 │   ├── lambda/         # Lambda function, IAM role/policies, EventBridge rule, CW log group (bronze)
 │   ├── s3/             # S3 listings bucket (AES-256 encryption)
-│   ├── secrets/        # Secrets Manager secrets for API credentials
 │   └── sns/            # SNS topic for error alerting
 └── environments/
     ├── dev/            # Development environment (terraform.tfvars)
@@ -143,7 +142,7 @@ budget). Keys are PascalCase and case-sensitive.
 | **Compute** | AWS Lambda | 256 MB memory, 900 s timeout, serverless |
 | **Scheduling** | AWS EventBridge | `cron(0 12 ? * SUN *)` — weekly Sundays |
 | **Storage** | AWS S3 | Bronze layer; AES-256 encryption at rest |
-| **Secrets** | AWS Secrets Manager | Dual credential sets: LVW + PMV |
+| **Secrets** | SSM Parameter Store | `SecureString` (standard tier, `aws/ssm` key); dual credential sets LVW + PMV, not Terraform-managed |
 | **Alerting** | AWS SNS | Error notifications from Lambda |
 | **Monitoring** | AWS CloudWatch Logs | 30-day retention; `/aws/lambda/{env}-idealista-collector` |
 | **External API** | Idealista Property Search API v3.5 | OAuth2; paginated JSON responses |
@@ -161,7 +160,7 @@ budget). Keys are PascalCase and case-sensitive.
 
 ```
 requests>=2.31.0   # HTTP client for Idealista API calls
-boto3>=1.34.0      # AWS SDK — S3, Secrets Manager, SNS
+boto3>=1.34.0      # AWS SDK — S3, SSM, SNS
 ```
 
 ### Lambda Layer (`src/etl/lambda_layers/`)
@@ -175,13 +174,13 @@ boto3>=1.34.0      # AWS SDK — S3, Secrets Manager, SNS
 pytest==8.0.0
 pytest-cov==4.1.0
 pytest-mock==3.12.0
-moto[s3,secretsmanager]==5.0.0  # AWS service mocking
+moto[s3,ssm]==5.0.0  # AWS service mocking
 
 # Code Quality
 black==24.1.0
 ruff==0.1.13
 mypy==1.8.0
-boto3-stubs[lambda,s3,secretsmanager]==1.34.0
+boto3-stubs[lambda,s3,ssm]==1.34.0
 types-requests==2.31.0
 ```
 

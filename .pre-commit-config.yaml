@@ -39,7 +39,7 @@ repos:
         files: ^src/etl/
         exclude: ^src/etl/(tests|data_collection/tests|data_processing/tests|common/tests|pipeline_health/tests)/
         additional_dependencies:
-          - "boto3-stubs[lambda,s3,secretsmanager]"
+          - "boto3-stubs[lambda,s3,ssm]"
           - types-requests
           - pandas-stubs
 

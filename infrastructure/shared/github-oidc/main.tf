@@ -288,14 +288,6 @@ data "aws_iam_policy_document" "workload_boundary" {
     ]
   }
 
-  # Read only. Secret values are written by the owner, never by a workload.
-  statement {
-    sid       = "IdealistaSecretsRead"
-    effect    = "Allow"
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = ["arn:aws:secretsmanager:*:${local.account_id}:secret:*/idealista/*"]
-  }
-
   # Read only. Parameter values are written by the owner, never by a workload.
   statement {
     sid       = "IdealistaParametersRead"
@@ -436,9 +428,6 @@ locals {
     "s3:GetReplicationConfiguration",
     "scheduler:Get*",
     "scheduler:List*",
-    "secretsmanager:DescribeSecret",
-    "secretsmanager:GetResourcePolicy",
-    "secretsmanager:ListSecrets",
     "sns:GetSubscriptionAttributes",
     "sns:GetTopicAttributes",
     "sns:ListSubscriptionsByTopic",
@@ -670,13 +659,6 @@ locals {
 
   listings_bucket_arns = [for env in local.environments : "arn:aws:s3:::${env}-vlc-real-estate-analytics-listings"]
   frontend_bucket_arns = [for env in local.environments : "arn:aws:s3:::${env}-vlc-frontend-assets"]
-
-  apply_secret_arns = flatten([
-    for env in local.environments : [
-      "arn:aws:secretsmanager:${local.aws_region}:${local.account_id}:secret:${env}/idealista/lvw-api-credentials-*",
-      "arn:aws:secretsmanager:${local.aws_region}:${local.account_id}:secret:${env}/idealista/pmv-api-credentials-*",
-    ]
-  ])
 
   github_apply_subjects = [
     for pair in setproduct(local.github_subject_prefixes, [":environment:dev", ":environment:prod"]) :
@@ -969,14 +951,6 @@ data "aws_iam_policy_document" "github_actions_apply_platform" {
     effect    = "Allow"
     actions   = ["s3:DeleteBucket", "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:ListBucketVersions"]
     resources = concat(local.frontend_bucket_arns, [for arn in local.frontend_bucket_arns : "${arn}/*"])
-  }
-
-  # Secret metadata only; values are rotated by the owner (see README).
-  statement {
-    sid       = "SecretMetadata"
-    effect    = "Allow"
-    actions   = ["secretsmanager:CreateSecret", "secretsmanager:DeleteSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource", "secretsmanager:UpdateSecret"]
-    resources = local.apply_secret_arns
   }
 
   # CloudFront has no name-based ARNs and new resources get random IDs, so

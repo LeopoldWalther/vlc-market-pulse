@@ -13,9 +13,10 @@ The Bronze Collector is a scheduled AWS Lambda function that fetches Valencia re
          │
          ▼
 ┌──────────────────┐     ┌───────────────────────────────┐
-│  Bronze Collector│────▶│  AWS Secrets Manager           │
-│  Python 3.12     │     │  lvw-api-credentials           │
-│  256 MB / 900 s  │     │  pmv-api-credentials           │
+│  Bronze Collector│────▶│  SSM Parameter Store          │
+│  Python 3.12     │     │  (SecureString, aws/ssm key)  │
+│  256 MB / 900 s  │     │  lvw-api-credentials          │
+│                  │     │  pmv-api-credentials          │
 └────────┬─────────┘     └───────────────────────────────┘
          │  OAuth2 token → paginated JSON pages
          │  PutObject: bronze/idealista/{op}_{YYYYMMDD}_{HHMMSS}_{page}.json
@@ -123,7 +124,8 @@ modules/lambda_bronze/
 
 - **CloudWatch Logs**: `CreateLogGroup`, `CreateLogStream`, `PutLogEvents`
 - **S3**: `PutObject`, `PutObjectAcl`, `ListBucket` on the listings bucket
-- **Secrets Manager**: `GetSecretValue` on LVW + PMV secret ARNs
+- **SSM**: `GetParameter` on `/vlc-market-pulse/{env}/idealista/{lvw,pmv}-api-credentials`
+- **KMS**: `Decrypt` only via SSM for those two parameters (`aws/ssm` key)
 
 ## Deployment
 
@@ -137,8 +139,9 @@ terraform plan
 terraform apply
 ```
 
-Terraform creates the two Secrets Manager secrets but never sees their values. Set or rotate the
-credentials with `aws secretsmanager put-secret-value` (README, "Rotating Idealista credentials").
+The two credential parameters are not Terraform resources, so Terraform never sees their values.
+Set or rotate them with `aws ssm put-parameter --overwrite` (README, "Rotating Idealista
+credentials").
 
 ## Testing
 
@@ -193,14 +196,14 @@ aws logs filter-log-events \
 |---|---|
 | Lambda times out | Check API rate limits; reduce `max_items` in `SearchConfig` |
 | Permission denied on S3 | Verify IAM policy includes the correct bucket ARN |
-| Secrets not found | Check secret names in `variables.tf` match Secrets Manager |
-| API 401 / token error | Credentials may have expired; rotate in Secrets Manager |
+| Parameter not found | Check that `/vlc-market-pulse/{env}/idealista/{lvw,pmv}-api-credentials` exist (`aws ssm describe-parameters`) |
+| API 401 / token error | Credentials may have expired; rotate with `aws ssm put-parameter --overwrite` |
 | EventBridge not triggering | Check rule is enabled: `aws events list-rules --region eu-central-1` |
 | State lock | `terraform force-unlock <LOCK_ID>` |
 
 ## Security
 
-- API credentials stored exclusively in AWS Secrets Manager
+- API credentials stored exclusively in SSM Parameter Store (`SecureString`)
 - Credential values are never part of the Terraform configuration, variables or state
 - S3 bucket has AES-256 server-side encryption
 - IAM role follows least-privilege principle

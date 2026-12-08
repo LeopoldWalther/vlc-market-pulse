@@ -24,7 +24,7 @@ A static single-page app (Plotly.js, no backend) served from CloudFront over a p
 
 Small in surface area, production-shaped end to end:
 
-- **AWS · Serverless · IaC** — event-driven Lambdas on EventBridge, least-privilege IAM, encrypted S3, Secrets Manager and SNS, all in reusable Terraform modules across isolated dev/prod.
+- **AWS · Serverless · IaC** — event-driven Lambdas on EventBridge, least-privilege IAM, encrypted S3, SSM Parameter Store and SNS, all in reusable Terraform modules across isolated dev/prod.
 - **Data Engineering** — a Bronze → Silver → Gold medallion pipeline: raw JSON to cleaned Hive-partitioned Parquet to an analytics-ready JSON contract.
 - **Clean Code · SOLID** — domain logic kept off the AWS edges: dependencies injected, SDKs behind project-owned interfaces, interchangeable strategies per chart and aggregation.
 - **TDD · CI/CD** — RED → GREEN → REFACTOR with >80% coverage, enforced by pre-commit (black, ruff, mypy) and GitHub Actions (pytest + Terraform validate).
@@ -47,7 +47,7 @@ EventBridge → Bronze Collector → S3 bronze/  (raw JSON from the Idealista AP
 | Silver | `silver/idealista/operation={op}/snapshot_date=…/part.parquet` | Parquet | Silver Cleaner |
 | Gold | `gold/aggregations/latest.json` | JSON | Gold Aggregator |
 
-**Stack:** Python 3.12 · AWS Lambda, S3, EventBridge, Secrets Manager, SNS, CloudWatch · Terraform · Idealista API v3.5 · Plotly.js. Runs in eu-central-1 with S3 encrypted at rest and credentials in Secrets Manager.
+**Stack:** Python 3.12 · AWS Lambda, S3, EventBridge, SSM Parameter Store, SNS, CloudWatch · Terraform · Idealista API v3.5 · Plotly.js. Runs in eu-central-1 with S3 encrypted at rest and credentials in SSM Parameter Store (`SecureString`).
 
 Key choices: **serverless** (a weekly, bursty job that scales to zero, ~€3/month); **medallion architecture** (immutable raw history, reproducible cleaning, a stable analytics contract — any layer rebuilds from the one below); **S3 instead of a database** (cheap, durable, ideal for immutable snapshots); and a **static, backend-free dashboard** (pre-aggregated JSON, nothing to run or attack).
 
@@ -93,30 +93,7 @@ A local `terraform apply` in `infrastructure/environments/<env>` still works for
 
 ### Rotating Idealista credentials
 
-Terraform manages the Secrets Manager secrets but not their values, so no credential ever lands in the Terraform state or in CI. Set or rotate a value directly:
-
-```bash
-aws secretsmanager put-secret-value \
-  --secret-id <env>/idealista/<lvw|pmv>-api-credentials \
-  --secret-string file://credentials.json
-```
-
-`credentials.json` has the shape `{"api_key": "...", "api_secret": "...", "account": "<idealista account email>"}`. Delete the file afterwards; the collector picks up the new `AWSCURRENT` version on its next run.
-
-#### Moving the credentials to Parameter Store (one-off, FEATURE-019)
-
-The credentials are moving to SSM Parameter Store (`SecureString`, standard tier — no monthly charge). Until the cut-over is deployed, the collector still reads Secrets Manager and the command above stays valid.
-
-Copy both credential sets of an environment once, on your own machine:
-
-```bash
-dev/tools/migrate_idealista_credentials.sh dev
-dev/tools/migrate_idealista_credentials.sh prod
-```
-
-The script passes each value through stdin, prints no value and reports `match` or `MISMATCH` after comparing SHA-256 digests. Do not run it in CI or through an AI agent. The parameters are deliberately not Terraform resources, so a rebuilt environment needs this step (or the rotation command below) before the collector can run.
-
-After the cut-over, set or rotate a value with:
+The two credential sets per environment live in SSM Parameter Store as `SecureString` parameters (standard tier, no monthly charge), encrypted with the AWS-managed key `aws/ssm`. They are deliberately not Terraform resources, so no credential value lands in the Terraform state or in CI; a rebuilt environment needs this step before the collector can run. Set or rotate a value on your own machine:
 
 ```bash
 aws ssm put-parameter \
@@ -124,6 +101,8 @@ aws ssm put-parameter \
   --type SecureString --overwrite \
   --value file://credentials.json
 ```
+
+`credentials.json` has the shape `{"api_key": "...", "api_secret": "...", "account": "<idealista account email>"}`. Delete the file afterwards; the collector reads the current value on its next run.
 
 Each environment issues its own ACM certificate for its subdomain. The `leopoldwalther.com` domain itself is managed by the [`leopoldwalther-website`](https://github.com/LeopoldWalther/leopoldwalther-website) repository; this repository only writes records under `vlc-market-pulse.leopoldwalther.com` and `vlc-market-pulse-dev.leopoldwalther.com`.
 
