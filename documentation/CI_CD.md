@@ -76,7 +76,9 @@ same keys with `ManagedBy=manual`, set once with the AWS CLI.
 All roles are assumed through the GitHub OIDC provider (no long-lived keys) and
 are defined in `infrastructure/shared/github-oidc/`. That stack is applied
 **locally by the owner only** — CI can neither read its state nor change the
-roles (see the guard rails below).
+roles (see the guard rails below). The OIDC provider itself is an account-wide singleton owned by
+`lw-shared-aws-infra`; this stack only reads it as a data source (handed over 2026-12-08 with a
+`removed` block, `destroy = false`).
 
 | Role | Repository variable | Trusted subjects | Purpose |
 |---|---|---|---|
