@@ -15,8 +15,8 @@ terraform {
 provider "aws" {
   region = var.aws_region
 
-  # Cross-repo tag convention (FEATURE-020): every VLC resource carries these keys,
-  # so all VLC cost falls under the budget filter Project=vlc-housing. Modules add
+  # Cross-repo tag convention (FEATURE-020): every Pulse resource carries these keys,
+  # so all Pulse cost falls under the budget filter Project=vlc-pulse. Modules add
   # only Component.
   default_tags {
     tags = local.default_tags
@@ -30,8 +30,8 @@ provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
 
-  # Cross-repo tag convention (FEATURE-020): every VLC resource carries these keys,
-  # so all VLC cost falls under the budget filter Project=vlc-housing. Modules add
+  # Cross-repo tag convention (FEATURE-020): every Pulse resource carries these keys,
+  # so all Pulse cost falls under the budget filter Project=vlc-pulse. Modules add
   # only Component.
   default_tags {
     tags = local.default_tags
@@ -40,7 +40,7 @@ provider "aws" {
 
 locals {
   default_tags = {
-    Project     = "vlc-housing"
+    Project     = "vlc-pulse"
     Repository  = "LeopoldWalther/vlc-market-pulse"
     Environment = var.environment
     ManagedBy   = "terraform"

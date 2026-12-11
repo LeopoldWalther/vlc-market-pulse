@@ -114,13 +114,14 @@ See `documentation/CI_CD.md` for the roles, the deployment flow and the steps th
 
 ### AWS Tagging Convention
 
-One tag convention for all VLC repositories (owner decision 2026-12-03); all VLC cost falls under
-the budget filter `Project=vlc-housing`, declared in `vlc-housing-oracle` (this repo declares no
-budget). Keys are PascalCase and case-sensitive.
+One tag convention for all VLC repositories (owner decision 2026-12-03). vlc-market-pulse is its
+own project (owner decision 2026-12-11): its cost falls under `Project=vlc-pulse`, with its own
+budget from 2027-01-01, declared in `lw-shared-aws-infra` (this repo declares no budget). Keys are
+PascalCase and case-sensitive.
 
 | Key | Value | Set where |
 |---|---|---|
-| `Project` | `vlc-housing` | provider `default_tags` in every root |
+| `Project` | `vlc-pulse` | provider `default_tags` in every root |
 | `Repository` | `LeopoldWalther/vlc-market-pulse` | provider `default_tags` |
 | `Environment` | `dev` / `prod` / `shared` | provider `default_tags` |
 | `ManagedBy` | `terraform` (`manual` for the few resources outside Terraform, e.g. the Idealista SSM parameters) | provider `default_tags` |
