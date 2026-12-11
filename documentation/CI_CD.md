@@ -58,13 +58,13 @@ A change to the CI roles is not live until it is applied locally. If a workflow 
 
 ## AWS tag convention (FEATURE-020)
 
-All stacks tag through provider `default_tags` (`Project=vlc-housing`, `Repository`,
+All stacks tag through provider `default_tags` (`Project=vlc-pulse`, `Repository`,
 `Environment`, `ManagedBy=terraform`); modules add only `Component`. `terraform-validate.yml` runs
 the checker tests and `python dev/tools/check_tag_convention.py infrastructure` on every
 infrastructure PR; the same check runs as a pre-commit hook. See the tagging section in
 `CLAUDE.md` for the allowed values.
 
-Cost allocation tags and the `Project=vlc-housing` budget filter are managed only by the
+Cost allocation tags and the `Project=vlc-pulse` budget filter are managed only by the
 `lw-shared-aws-infra` repository (Terraform). Never activate tags by hand in the Billing console;
 a new tag key goes to that repository.
 

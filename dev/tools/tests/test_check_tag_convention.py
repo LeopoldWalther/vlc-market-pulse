@@ -22,7 +22,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = "vlc-housing"
+      Project     = "vlc-pulse"
       Repository  = "LeopoldWalther/vlc-market-pulse"
       Environment = var.environment
       ManagedBy   = "terraform"
