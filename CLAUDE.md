@@ -115,8 +115,8 @@ See `documentation/CI_CD.md` for the roles, the deployment flow and the steps th
 ### AWS Tagging Convention
 
 One tag convention for all VLC repositories (owner decision 2026-12-03). vlc-market-pulse is its
-own project (owner decision 2026-12-11): its cost falls under `Project=vlc-pulse`, with its own
-budget from 2027-01-01, declared in `lw-shared-aws-infra` (this repo declares no budget). Keys are
+own project (owner decision 2026-12-11): its cost falls under the budget `vlc-pulse` (filter
+`Project=vlc-pulse`), declared in `lw-shared-aws-infra` (this repo declares no budget). Keys are
 PascalCase and case-sensitive.
 
 | Key | Value | Set where |
