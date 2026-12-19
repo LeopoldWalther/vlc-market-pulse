@@ -1,0 +1,228 @@
+technical_plan:
+  metadata:
+    for_feature: "FEATURE-021"
+    title: "Pulse-scoped AWS cost on the dashboard + CloudFront compression for data"
+    created_by: "/reviewer"
+    created_at: "2026-12-19"
+    version: "1.0"
+    total_tasks: 5
+    estimated_hours: 5.5
+    risk_level: "low"
+    critical_path: ["21.1", "21.2", "21.3"]
+    reviewed_plan: "dev/reviews/REVIEW-FEATURE-021.md"
+
+  validation:
+    required_checks:
+      - "python-lint-and-test"
+      - "terraform-validate"
+      - "workflow-consistency"
+    min_coverage: 80
+
+  tasks:
+    - id: "21.1"
+      title: "Frontend accepts schema 1.2 with cost coverage and scope"
+      description: >
+        Ship the consumer first so a v1.2 document never hits a frontend that rejects it (review
+        risk: deploy order). pipeline_health_data_source.js accepts '1.0', '1.1' and '1.2'.
+        buildAwsCostSeries additionally returns coverageByMonth (array of 'untracked' | 'partial'
+        | 'full', defaulting to 'full' for v1.0/v1.1 entries without a coverage field) and
+        trackedSince (from aws_cost.details.scope.tracked_since, else null). Values of untracked
+        months are null (not 0) for every service. pipeline_aws_cost_chart.js adds one
+        annotation "tracked from <date>" whenever any month is untracked or partial — also when
+        no service exists at all (review M3: all five months untracked). Chart title and
+        threshold caption change in all 5 languages in i18n.js: scope note ("Pulse resources
+        only (tag Project=vlc-pulse); tax and account-wide fees not included") and bands (green
+        under $2.40, yellow from $2.40, red from $3.00, budget $3). Run vitest locally (no CI
+        job runs it, review L1).
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 1.5
+      depends_on: []
+      branch: "feature/pulse-scoped-aws-cost/21.1-frontend-cost-coverage"
+      commit_message: "feat(frontend): show Pulse-scoped cost coverage and accept health schema 1.2"
+      acceptance_criteria:
+        - "RED: data source test rejects '1.2' today; series test expects null for untracked months"
+        - "GREEN: schema '1.0', '1.1', '1.2' accepted; '1.3' rejected"
+        - "GREEN: v1.1 history without coverage maps to 'full' and keeps 0-filled values (backwards compatible)"
+        - "GREEN: untracked months give null for every service, partial/full keep numbers"
+        - "GREEN: chart has the 'tracked from' annotation when any month is untracked/partial, including the zero-services case"
+        - "GREEN: i18n test confirms the new caption keys/texts exist in all 5 languages"
+        - "GREEN: npx vitest run passes locally"
+      allowed_files:
+        - "frontend/src/pipeline_health_data_source.js"
+        - "frontend/src/pipeline_health.js"
+        - "frontend/src/charts/pipeline_aws_cost_chart.js"
+        - "frontend/src/i18n.js"
+        - "frontend/tests/**"
+      forbidden_files:
+        - "src/**"
+        - "infrastructure/**"
+      can_run_parallel_with: ["21.2", "21.4"]
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "frontend/src/pipeline_health_data_source.js"
+        - "frontend/src/pipeline_health.js"
+        - "frontend/src/charts/pipeline_aws_cost_chart.js"
+        - "frontend/src/i18n.js"
+        - "frontend/tests/pipeline_health_data_source.test.js"
+        - "frontend/tests/pipeline_health.test.js"
+        - "frontend/tests/charts/pipeline_aws_cost_chart.test.js"
+        - "frontend/tests/i18n.test.js"
+
+    - id: "21.2"
+      title: "AwsCostCheck scoped to Project=vlc-pulse with budget-aligned bands"
+      description: >
+        In src/etl/pipeline_health/health_checks.py add a frozen dataclass CostScope(tag_key,
+        tag_value, tracked_since: date) with a method to_filter() returning the Cost Explorer
+        Filter {"Tags": {"Key": tag_key, "Values": [tag_value], "MatchOptions": ["EQUALS"]}}, and
+        DEFAULT_COST_SCOPE = CostScope("Project", "vlc-pulse", date(2026, 12, 11)). AwsCostCheck
+        takes scope (constructor injection, default DEFAULT_COST_SCOPE) and passes it to
+        _CostExplorerMonthlyHistory; both GetCostAndUsage calls send Filter=scope.to_filter().
+        Replace the 2/5 USD thresholds with AWS_COST_BUDGET_USD = 3.0 (comment: owned by
+        lw-shared-aws-infra, budget "vlc-pulse"; never declare a budget here) and derive
+        AWS_COST_YELLOW_THRESHOLD_USD = 0.8 * budget and AWS_COST_RED_THRESHOLD_USD = budget,
+        keeping the exported names. Summary text states the scope. Keep DEFAULT_EXCLUDED_SERVICES
+        as a defensive exclusion. No schema change in this task (review L2: filter and bands are
+        one concern).
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 1.25
+      depends_on: []
+      branch: "feature/pulse-scoped-aws-cost/21.2-cost-scope-and-bands"
+      commit_message: "feat(health): scope AWS cost to Project=vlc-pulse and align bands with budget"
+      acceptance_criteria:
+        - "RED: Stubber expects Filter on both get_cost_and_usage calls and fails today"
+        - "GREEN: default scope sends the Project=vlc-pulse EQUALS filter on MTD and history calls"
+        - "GREEN: an injected custom CostScope changes the filter (DI)"
+        - "GREEN: 2.39 -> green, 2.40 -> yellow, 2.99 -> yellow, 3.00 -> red"
+        - "GREEN: summary mentions the project scope; existing detail keys unchanged"
+        - "GREEN: pytest, ruff, black, mypy pass"
+      allowed_files:
+        - "src/etl/pipeline_health/health_checks.py"
+        - "src/etl/pipeline_health/tests/test_aws_cost_check.py"
+        - "src/etl/pipeline_health/tests/test_health_checks.py"
+      forbidden_files:
+        - "frontend/**"
+        - "infrastructure/**"
+      can_run_parallel_with: ["21.1", "21.4"]
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "src/etl/pipeline_health/health_checks.py"
+        - "src/etl/pipeline_health/tests/test_aws_cost_check.py"
+
+    - id: "21.3"
+      title: "Cost coverage per history month and schema 1.2"
+      description: >
+        _CostExplorerMonthlyHistory classifies every month against scope.tracked_since: month end
+        before tracked_since -> coverage "untracked" with services null; month containing it ->
+        "partial"; later -> "full" (review M1: string enum, no bool/str mix). AwsCostCheck adds
+        details.scope = {tag_key, tag_value, tracked_since (ISO date)}. Bump SCHEMA_VERSION in
+        pipeline_health_aggregator.py to "1.2". Must merge only after 21.1 is deployed to the
+        frontend of the same environment (deploy-frontend.yml), so the tab never rejects the
+        document.
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 1
+      depends_on: ["21.1", "21.2"]
+      branch: "feature/pulse-scoped-aws-cost/21.3-cost-coverage-schema"
+      commit_message: "feat(health): mark cost history coverage and bump health schema to 1.2"
+      acceptance_criteria:
+        - "RED: tests expect coverage per month and schema '1.2'"
+        - "GREEN: with now=2027-01-05 the 5 months are 2026-08..2026-11 untracked (services null) and 2026-12 partial"
+        - "GREEN: with now=2027-03-01 2027-01 and 2027-02 are full; year boundary correct"
+        - "GREEN: empty ResultsByTime still yields exactly 5 entries"
+        - "GREEN: details.scope present; aggregator document has schema_version '1.2'"
+      allowed_files:
+        - "src/etl/pipeline_health/health_checks.py"
+        - "src/etl/pipeline_health/pipeline_health_aggregator.py"
+        - "src/etl/pipeline_health/tests/**"
+      forbidden_files:
+        - "frontend/**"
+        - "infrastructure/**"
+      can_run_parallel_with: ["21.4"]
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "src/etl/pipeline_health/health_checks.py"
+        - "src/etl/pipeline_health/pipeline_health_aggregator.py"
+        - "src/etl/pipeline_health/tests/test_aws_cost_check.py"
+        - "src/etl/pipeline_health/tests/test_pipeline_health_aggregator.py"
+
+    - id: "21.4"
+      title: "CloudFront compression for assets and data"
+      description: >
+        Set compress = true on default_cache_behavior and both ordered_cache_behavior blocks in
+        infrastructure/modules/frontend/main.tf, with a comment that the cache policies already
+        key on Accept-Encoding. PR plan must show only in-place updates of
+        aws_cloudfront_distribution.frontend in dev and prod; any replace is a stop. After the
+        dev apply, curl with Accept-Encoding gzip returns content-encoding gzip/br for
+        /gold/aggregations/latest.json.
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 0.5
+      depends_on: []
+      branch: "feature/pulse-scoped-aws-cost/21.4-cloudfront-compression"
+      commit_message: "feat(infra): enable CloudFront compression for the dashboard"
+      acceptance_criteria:
+        - "GREEN: terraform fmt/validate and the tag convention check pass"
+        - "GREEN: PR plan dev and prod: 1 in-place update each, no replace/destroy"
+        - "GREEN (post-apply, dev): latest.json served compressed, < 0.5 MB transferred"
+      allowed_files:
+        - "infrastructure/modules/frontend/main.tf"
+      forbidden_files:
+        - "src/**"
+        - "frontend/**"
+        - "infrastructure/shared/**"
+      can_run_parallel_with: ["21.1", "21.2", "21.3"]
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "infrastructure/modules/frontend/main.tf"
+
+    - id: "21.5"
+      title: "Docs and status"
+      description: >
+        documentation/PIPELINE_HEALTH_LAYER.md (review M2): Rule 4 describes the tag scope, the
+        budget-aligned bands and the budget owner; the schema section documents v1.2
+        (details.scope, coverage per month); the frontend table mentions the coverage annotation.
+        Set FEATURE-021 to 🟢 in the plan, README table and this YAML.
+      status: "not_started"
+      complexity: "low"
+      estimated_hours: 0.75
+      depends_on: ["21.1", "21.2", "21.3", "21.4"]
+      branch: "feature/pulse-scoped-aws-cost/21.5-docs"
+      commit_message: "docs: document Pulse-scoped AWS cost and close FEATURE-021"
+      acceptance_criteria:
+        - "GREEN: PIPELINE_HEALTH_LAYER.md matches the code (scope, bands, schema 1.2)"
+        - "GREEN: python dev/tools/validate_workflow.py passes"
+      allowed_files:
+        - "documentation/PIPELINE_HEALTH_LAYER.md"
+        - "dev/plans/FEATURE-021-pulse-scoped-aws-cost.md"
+        - "dev/plans/README.md"
+        - "dev/plans/technical/FEATURE-021-technical-plan.yaml"
+        - "dev/reviews/REVIEW-FEATURE-021.md"
+      forbidden_files:
+        - "src/**"
+        - "frontend/src/**"
+        - "infrastructure/**"
+      can_run_parallel_with: []
+      reversible: true
+      files_to_create: []
+      files_to_modify:
+        - "documentation/PIPELINE_HEALTH_LAYER.md"
+        - "dev/plans/FEATURE-021-pulse-scoped-aws-cost.md"
+        - "dev/plans/README.md"
+        - "dev/plans/technical/FEATURE-021-technical-plan.yaml"
+
+  git_workflow:
+    base_branch: "main"
+    pr_per_task: true
+    stacking: false
+    merge_and_apply: "owner go required; deploy 21.1 frontend before merging 21.3"
+
+  notes:
+    - "Never declare a budget in this repo; the 3 USD budget vlc-pulse lives in lw-shared-aws-infra."
+    - "Pipeline-health Lambda can be invoked directly in dev for verification; it does not touch the Idealista quota."
+    - "Do not add Cost Explorer calls: each costs 0.01 USD and is itself untagged."
