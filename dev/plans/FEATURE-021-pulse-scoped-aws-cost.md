@@ -1,6 +1,6 @@
 # FEATURE-021 — Pulse-scoped AWS cost on the dashboard + compressed data delivery
 
-**Status:** 🔵 Planned · **Effort:** S–M (~6 h) · **Priority:** Medium
+**Status:** 🟢 Complete · **Effort:** S–M (~6 h) · **Priority:** Medium
 **Branch root:** `feature/pulse-scoped-aws-cost` · **Created:** 2026-12-19 · **Updated:** 2026-12-19
 
 > Authored by `/architect`. Reviewed by `/reviewer` (see `dev/reviews/REVIEW-FEATURE-021.md`).
@@ -86,27 +86,27 @@ to ~0.3 MB on the wire.
 ## Approach
 
 ### Phase 1 — Backend: tag-scoped cost
-- [ ] **1.1** RED: Stubber tests expect the `Filter` with `Project=vlc-pulse` on both
+- [x] **1.1** RED: Stubber tests expect the `Filter` with `Project=vlc-pulse` on both
   `GetCostAndUsage` calls, and an injected custom scope. GREEN: add `CostScope` plus wiring.
-- [ ] **1.2** RED: thresholds at 2.39 → green, 2.40 → yellow, 3.00 → red; the summary text
+- [x] **1.2** RED: thresholds at 2.39 → green, 2.40 → yellow, 3.00 → red; the summary text
   mentions the project scope. GREEN: derive the thresholds from the budget.
-- [ ] **1.3** RED: history months before `tracked_since` give `tracked: false, services: null`,
+- [x] **1.3** RED: history months before `tracked_since` give `tracked: false, services: null`,
   the month that contains it gives `partial`, later months give `true`. GREEN: implement.
   Bump `SCHEMA_VERSION` to `1.2` and add `details.scope`.
 
 ### Phase 2 — Frontend
-- [ ] **2.1** RED (vitest): the data source accepts `1.2`. `buildAwsCostSeries` maps untracked
+- [x] **2.1** RED (vitest): the data source accepts `1.2`. `buildAwsCostSeries` maps untracked
   months to `null` and exposes `trackedSince`. GREEN: implement.
-- [ ] **2.2** RED (vitest): the cost chart renders gaps plus the annotation, and the i18n keys
+- [x] **2.2** RED (vitest): the cost chart renders gaps plus the annotation, and the i18n keys
   exist in all languages (scope note, new bands). GREEN: implement.
 
 ### Phase 3 — CloudFront compression
-- [ ] **3.1** Set `compress = true` on the 3 cache behaviors. The tag checker, `terraform
+- [x] **3.1** Set `compress = true` on the 3 cache behaviors. The tag checker, `terraform
   validate` and the PR plan show only an in-place update of `aws_cloudfront_distribution.frontend`.
   After the dev apply, `curl -H 'Accept-Encoding: gzip'` returns `content-encoding: gzip`.
 
 ### Phase 4 — Docs
-- [ ] **4.1** Update `documentation/PIPELINE_HEALTH_LAYER.md` (Rule 4, schema) per review M2:
+- [x] **4.1** Update `documentation/PIPELINE_HEALTH_LAYER.md` (Rule 4, schema) per review M2:
   scope, budget source and untracked months.
 
 ## Files
@@ -171,3 +171,11 @@ to ~0.3 MB on the wire.
 | Pulse cost not visible under the tag (tax, CE API, KMS `aws/ssm`, Scheduler) | Labelled as "not included". The budget in `lw-shared-aws-infra` uses the same filter, so both numbers match. |
 | `compress = true` with cached uncompressed objects | CloudFront stores compressed variants separately (Accept-Encoding in the cache key). Old entries expire within the TTL. |
 | Dev and prod share the tag value, so the dev tile shows project-wide cost | Intended: the budget is project-level. Documented in the caption. |
+
+## Progress log
+
+- 2026-12-19: 21.4 (#87), 21.2 (#88) and 21.1 (#89) merged. Dev and prod applied, and the frontend
+  was deployed to both before the schema bump. `latest.json` is now served brotli-compressed
+  (4.39 MB → 0.35–0.40 MB). 21.3 (#90) bumps the schema to 1.2, and 21.5 holds the docs.
+- Deviation in 21.1: the chart note is language-neutral (`Project=vlc-pulse ≥ <date>`), because
+  renderers receive no locale. The localized explanation is in the threshold caption.

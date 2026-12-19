@@ -118,6 +118,11 @@ Merges and applies need the owner's go.
 ### Post-implementation notes
 *Filled in after the task ships.*
 
-- **Worked well:** <…>
-- **Missed in review:** <…>
-- **Estimated vs. actual:** <X> vs. <Y>
+- **Worked well:** shipping the frontend that accepts 1.2 before the backend bump made the
+  rollout risk-free. The tag filter needed no IAM change.
+- **Missed in review:**
+  - L1 was wrong: a `Frontend Tests` workflow does run vitest in CI.
+  - The renderers have no locale, so the chart note became language-neutral.
+  - The parsing tests for the old history needed a scope whose tracking starts early, because
+    their fixed clock (2026-06) lies before tracking began.
+- **Estimated vs. actual:** 5.5 h vs. ~4 h.
