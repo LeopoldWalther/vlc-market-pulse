@@ -741,6 +741,12 @@ class CostScope:
 #: Project=vlc-pulse from that day on (before: the shared value vlc-housing).
 DEFAULT_COST_SCOPE = CostScope("Project", "vlc-pulse", date(2026, 12, 11))
 
+#: Coverage of one history month by the cost scope (FEATURE-021, review M1:
+#: one string enum instead of a bool/str mix).
+COST_COVERAGE_UNTRACKED = "untracked"
+COST_COVERAGE_PARTIAL = "partial"
+COST_COVERAGE_FULL = "full"
+
 #: Cost Explorer has no native "exclude domain registration" filter,
 #: so a service-name exclusion list is the pragmatic choice (see design
 #: doc "Design & patterns" - domain/registrar charges are not reliably
@@ -825,18 +831,43 @@ class _CostExplorerMonthlyHistory:
         results_by_time = response.get("ResultsByTime", [])
         history: List[Dict[str, Any]] = []
         for index, month_start in enumerate(month_starts):
-            services: Dict[str, float] = {}
-            if index < len(results_by_time):
-                for group in results_by_time[index].get("Groups", []):
-                    service_name = group["Keys"][0]
-                    if service_name in self._excluded_services:
-                        continue
-                    amount = float(group["Metrics"]["UnblendedCost"]["Amount"])
-                    services[service_name] = round(amount, 2)
+            coverage = self._coverage(month_start)
+            services: Optional[Dict[str, float]] = None
+            # An untracked month has no attributable cost at all: null, never
+            # {} or 0, so the dashboard cannot claim the project cost nothing.
+            if coverage != COST_COVERAGE_UNTRACKED:
+                services = {}
+                if index < len(results_by_time):
+                    services = self._services_of(results_by_time[index])
             history.append(
-                {"month": month_start.strftime("%Y-%m"), "services": services}
+                {
+                    "month": month_start.strftime("%Y-%m"),
+                    "coverage": coverage,
+                    "services": services,
+                }
             )
         return history
+
+    def _coverage(self, month_start: datetime) -> str:
+        """Classify a calendar month against the scope's tracking start."""
+        tracked_since = self._scope.tracked_since
+        next_month = _add_months(month_start, 1).date()
+        if next_month <= tracked_since:
+            return COST_COVERAGE_UNTRACKED
+        if month_start.date() < tracked_since:
+            return COST_COVERAGE_PARTIAL
+        return COST_COVERAGE_FULL
+
+    def _services_of(self, result_by_time: Dict[str, Any]) -> Dict[str, float]:
+        """Per-service amounts of one ResultsByTime entry, minus exclusions."""
+        services: Dict[str, float] = {}
+        for group in result_by_time.get("Groups", []):
+            service_name = group["Keys"][0]
+            if service_name in self._excluded_services:
+                continue
+            amount = float(group["Metrics"]["UnblendedCost"]["Amount"])
+            services[service_name] = round(amount, 2)
+        return services
 
 
 class AwsCostCheck:
@@ -940,6 +971,11 @@ class AwsCostCheck:
                 "excluded_services": excluded_service_names,
                 "excluded_services_configured": list(self._excluded_services),
                 "monthly_cost_by_service": self._monthly_history.fetch(),
+                "scope": {
+                    "tag_key": self._scope.tag_key,
+                    "tag_value": self._scope.tag_value,
+                    "tracked_since": self._scope.tracked_since.isoformat(),
+                },
             },
         )
 
@@ -956,6 +992,9 @@ __all__: List[str] = [
     "CREDENTIAL_SET_LABELS",
     "ApiQuotaCheck",
     "AwsCostCheck",
+    "COST_COVERAGE_FULL",
+    "COST_COVERAGE_PARTIAL",
+    "COST_COVERAGE_UNTRACKED",
     "CostScope",
     "DEFAULT_COST_SCOPE",
     "DEFAULT_EXCLUDED_SERVICES",

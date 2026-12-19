@@ -103,7 +103,7 @@ class TestLambdaHandler:
             )["Body"].read()
             document = json.loads(body)
 
-            assert document["schema_version"] == "1.1"
+            assert document["schema_version"] == "1.2"
             # Under moto, execution/cost checks degrade to a synthetic error
             # result (Logs Insights / Cost Explorer aren't implemented by
             # moto) — this test only asserts the schema-version wiring, not
