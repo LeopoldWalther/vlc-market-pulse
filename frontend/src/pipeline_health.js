@@ -216,24 +216,34 @@ export function buildApiQuotaSeries(document) {
   });
 }
 
+/** Coverage values written by the backend from schema v1.2 (FEATURE-021). */
+const COST_COVERAGE_UNTRACKED = 'untracked';
+const COST_COVERAGE_FULL = 'full';
+
 /**
  * Build a stacked-chart-ready shape from
- * aws_cost.details.monthly_cost_by_service (schema v1.1).
+ * aws_cost.details.monthly_cost_by_service (schema v1.1/v1.2).
  *
  * @param {object|null|undefined} document - Full pipeline-health document.
- * @returns {{months: string[], services: string[], valuesByService: Record<string, number[]>}}
+ * @returns {{months: string[], services: string[], valuesByService: Record<string, Array<number|null>>,
+ *   coverageByMonth: string[], trackedSince: string|null}}
  *   `months` preserves the backend's oldest-first order. `services` is the
- *   union of every service seen across all months. Missing a service in a
- *   given month fills that month's value with 0 (never `undefined`/`NaN`),
- *   so callers can build one stacked trace per service directly.
+ *   union of every service seen across all months. A service missing in a
+ *   tracked month is 0; every service is `null` in an untracked month, so the
+ *   chart shows a gap instead of claiming the project cost nothing.
+ *   `coverageByMonth` is 'untracked' | 'partial' | 'full' ('full' for v1.0/v1.1
+ *   entries, which carry no coverage). `trackedSince` is the scope's ISO start
+ *   date, or null when the document has no scope (v1.0/v1.1).
  */
 export function buildAwsCostSeries(document) {
-  const history = document?.aws_cost?.details?.monthly_cost_by_service;
+  const details = document?.aws_cost?.details;
+  const history = details?.monthly_cost_by_service;
   if (!Array.isArray(history) || history.length === 0) {
-    return { months: [], services: [], valuesByService: {} };
+    return { months: [], services: [], valuesByService: {}, coverageByMonth: [], trackedSince: null };
   }
 
   const months = history.map((entry) => entry.month);
+  const coverageByMonth = history.map((entry) => entry.coverage ?? COST_COVERAGE_FULL);
   const serviceSet = new Set();
   for (const entry of history) {
     for (const service of Object.keys(entry.services ?? {})) {
@@ -244,8 +254,11 @@ export function buildAwsCostSeries(document) {
 
   const valuesByService = {};
   for (const service of services) {
-    valuesByService[service] = history.map((entry) => entry.services?.[service] ?? 0);
+    valuesByService[service] = history.map((entry, index) =>
+      coverageByMonth[index] === COST_COVERAGE_UNTRACKED ? null : entry.services?.[service] ?? 0
+    );
   }
 
-  return { months, services, valuesByService };
+  const trackedSince = details?.scope?.tracked_since ?? null;
+  return { months, services, valuesByService, coverageByMonth, trackedSince };
 }

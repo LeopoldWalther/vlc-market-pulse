@@ -13,11 +13,12 @@
  * yet available" state rather than throwing uncaught into app.js (task
  * 12.11 acceptance criterion).
  *
- * Supported schema_version: '1.0' and '1.1' (FEATURE-013, task 13.4 — the
- * frontend must tolerate both during the v1.1 backend rollout window).
+ * Supported schema_version: '1.0', '1.1' (FEATURE-013, task 13.4) and '1.2'
+ * (FEATURE-021: aws_cost scope + per-month cost coverage). The frontend ships
+ * before the backend bump, so every older version must keep loading.
  */
 
-const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1'];
+const SUPPORTED_SCHEMA_VERSIONS = ['1.0', '1.1', '1.2'];
 
 /**
  * Assert that the parsed JSON declares a supported schema_version.

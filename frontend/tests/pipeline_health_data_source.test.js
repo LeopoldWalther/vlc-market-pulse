@@ -42,6 +42,24 @@ describe('PipelineHealthDataSource', () => {
     expect(data.overall_status).toBe('green');
   });
 
+  it('resolves with parsed data when schema_version is 1.2 (FEATURE-021)', async () => {
+    const v12Fixture = { ...VALID_FIXTURE, schema_version: '1.2' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => v12Fixture }));
+
+    const ds = new PipelineHealthDataSource('https://example.test/pipeline_health/latest.json');
+    const data = await ds.load();
+
+    expect(data.schema_version).toBe('1.2');
+  });
+
+  it('rejects schema_version 1.3 (unknown future version)', async () => {
+    const v13 = { ...VALID_FIXTURE, schema_version: '1.3' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => v13 }));
+
+    const ds = new PipelineHealthDataSource('https://example.test/pipeline_health/latest.json');
+    await expect(ds.load()).rejects.toThrow('schema_version');
+  });
+
   it('rejects with a clear error message when schema_version is not 1.0 or 1.1', async () => {
     const wrongSchema = { ...VALID_FIXTURE, schema_version: '2.0' };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => wrongSchema }));

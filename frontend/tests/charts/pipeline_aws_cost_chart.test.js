@@ -40,4 +40,49 @@ describe('pipelineAwsCostChartRenderer', () => {
     expect(pipelineAwsCostChartRenderer.render({}).data).toEqual([]);
     expect(pipelineAwsCostChartRenderer.render(null).layout).toBeTypeOf('object');
   });
+
+  it('shades untracked months and labels the tracking start (schema 1.2)', () => {
+    const doc = {
+      aws_cost: {
+        details: {
+          scope: { tag_key: 'Project', tag_value: 'vlc-pulse', tracked_since: '2026-12-11' },
+          monthly_cost_by_service: [
+            { month: '2026-10', coverage: 'untracked', services: null },
+            { month: '2026-11', coverage: 'untracked', services: null },
+            { month: '2026-12', coverage: 'partial', services: { 'AWS Lambda': 0.1 } },
+          ],
+        },
+      },
+    };
+    const fig = pipelineAwsCostChartRenderer.render(doc);
+    expect(fig.layout.shapes).toHaveLength(1);
+    expect(fig.layout.shapes[0].x0).toBe(-0.5);
+    expect(fig.layout.shapes[0].x1).toBe(1.5);
+    expect(fig.layout.annotations[0].text).toContain('2026-12-11');
+  });
+
+  it('still shows the months and the tracking note when every month is untracked (review M3)', () => {
+    const doc = {
+      aws_cost: {
+        details: {
+          scope: { tag_key: 'Project', tag_value: 'vlc-pulse', tracked_since: '2026-12-11' },
+          monthly_cost_by_service: [
+            { month: '2026-07', coverage: 'untracked', services: null },
+            { month: '2026-08', coverage: 'untracked', services: null },
+          ],
+        },
+      },
+    };
+    const fig = pipelineAwsCostChartRenderer.render(doc);
+    expect(fig.data).toHaveLength(1);
+    expect(fig.data[0].x).toEqual(['2026-07', '2026-08']);
+    expect(fig.data[0].showlegend).toBe(false);
+    expect(fig.layout.annotations[0].text).toContain('2026-12-11');
+  });
+
+  it('adds no shading or note for fully tracked v1.1 history', () => {
+    const fig = pipelineAwsCostChartRenderer.render(DOCUMENT);
+    expect(fig.layout.shapes ?? []).toEqual([]);
+    expect(fig.layout.annotations ?? []).toEqual([]);
+  });
 });
