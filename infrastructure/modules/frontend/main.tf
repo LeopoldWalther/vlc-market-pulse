@@ -136,6 +136,10 @@ resource "aws_cloudfront_distribution" "frontend" {
     origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
   }
 
+  # compress = true: CloudFront gzip/brotli-encodes responses on the fly. The
+  # cache policies already key on Accept-Encoding, so encoded and plain variants
+  # are cached separately (latest.json ~4.4 MB -> ~0.3 MB on the wire).
+
   # Default behaviour — static assets, long TTL
   default_cache_behavior {
     allowed_methods        = ["GET", "HEAD"]
@@ -143,6 +147,7 @@ resource "aws_cloudfront_distribution" "frontend" {
     target_origin_id       = "asset-bucket"
     viewer_protocol_policy = "redirect-to-https"
     cache_policy_id        = aws_cloudfront_cache_policy.assets_long_ttl.id
+    compress               = true
   }
 
   # Data behaviour — gold aggregations, short TTL
@@ -153,6 +158,7 @@ resource "aws_cloudfront_distribution" "frontend" {
     target_origin_id       = "data-bucket"
     viewer_protocol_policy = "redirect-to-https"
     cache_policy_id        = aws_cloudfront_cache_policy.data_short_ttl.id
+    compress               = true
   }
 
   # Data behaviour — pipeline health observer JSON, same short TTL policy as
@@ -165,6 +171,7 @@ resource "aws_cloudfront_distribution" "frontend" {
     target_origin_id       = "data-bucket"
     viewer_protocol_policy = "redirect-to-https"
     cache_policy_id        = aws_cloudfront_cache_policy.data_short_ttl.id
+    compress               = true
   }
 
   # Map S3/OAC 403 and 404 to index.html so a stale/direct URL renders the
