@@ -41,7 +41,7 @@ FEATURE-005 static visualization web app — "Pipeline Health" tab
 | `src/etl/pipeline_health/pipeline_health_lambda.py` | Thin Lambda handler — `build_aggregator` Factory wiring up boto3 clients, plus the handler entrypoint |
 | `src/etl/pipeline_health/tests/` | Unit tests per check + aggregator + lambda handler integration test |
 | `src/etl/data_collection/bronze_collector.py` | Injected `MetricsPublisher`; emits the `ApiRequests` quota metric per attempted search-page request |
-| `frontend/src/pipeline_health.js` | Pure formatting/chart-data helpers: overall badge, sub-light rows, unavailable message, threshold captions, and the 4 `buildXSeries()` helpers that reduce v1.1 `recent_invocations`/`monthly_cost_by_service` into null-safe chart series |
+| `frontend/src/pipeline_health.js` | Pure formatting/chart-data helpers: overall badge, sub-light rows, unavailable message, threshold captions, and the 4 `buildXSeries()` helpers that reduce v1.1/v1.2 `recent_invocations`/`monthly_cost_by_service` into null-safe chart series (untracked cost months → `null`, shaded in the cost chart) |
 | `frontend/src/pipeline_health_diagram.js` | Pure Medallion diagram model (`buildDiagramModel`) + DOM-free SVG string renderer (`renderDiagramSvg`) |
 | `frontend/src/charts/pipeline_execution_success_chart.js` | Plotly renderer — one marker+line trace per Lambda, invocation success/failure over time |
 | `frontend/src/charts/pipeline_execution_duration_chart.js` | Plotly renderer — grouped bars of invocation duration per Lambda, with the 60s/120s threshold reference lines |
@@ -181,6 +181,34 @@ purely additive evidence and never changes the existing green/yellow/red month-t
 
 No other v1.0 field changes shape or meaning in v1.1.
 
+## JSON Contract v1.2 (FEATURE-021 — Pulse-scoped cost)
+
+`schema_version` is `"1.2"`. The frontend accepts `"1.0"`, `"1.1"` and `"1.2"` and was deployed
+before the backend bump. Only `aws_cost.details` changes:
+
+```json
+"aws_cost": {
+  "details": {
+    "scope": { "tag_key": "Project", "tag_value": "vlc-pulse", "tracked_since": "2026-12-11" },
+    "monthly_cost_by_service": [
+      { "month": "2026-11", "coverage": "untracked", "services": null },
+      { "month": "2026-12", "coverage": "partial", "services": { "AWS Lambda": 0.01 } },
+      { "month": "2027-01", "coverage": "full", "services": { "AWS Lambda": 0.03, "Amazon Simple Storage Service": 0.02 } }
+    ]
+  }
+}
+```
+
+- `scope`: the cost allocation tag that defines this project's cost (`CostScope`,
+  `DEFAULT_COST_SCOPE`). Every Cost Explorer call sends it as `Filter`.
+- `coverage` per month:
+  - `untracked`: the month ended before `tracked_since`. `services` is `null`, never `{}`, and
+    the chart shades the month instead of drawing a zero.
+  - `partial`: the month contains `tracked_since`.
+  - `full`: every later month.
+- Cost Explorer attributes cost to the tag a resource carried *when the usage happened*. That is
+  why months before the tag existed cannot be recovered.
+
 ---
 
 
@@ -234,15 +262,22 @@ The overall `api_quota` status is `worst_status()` across both credential sets.
 
 ### Rule 4 — AWS cost (`aws_cost`, `AwsCostCheck`)
 
-Reads Cost Explorer's `GetCostAndUsage`, grouped by `SERVICE`, for the current month-to-date, and
-sums `UnblendedCost` across all services **except** the excluded domain/registrar services (see
-below), producing `included_total_usd`:
+Reads Cost Explorer's `GetCostAndUsage` for the current month-to-date. The call is **filtered to
+the project's cost allocation tag `Project=vlc-pulse`** (`CostScope`, FEATURE-021) and grouped by
+`SERVICE`. It sums `UnblendedCost` into `included_total_usd`; domain/registrar services stay
+excluded defensively. The bands derive from the project budget `AWS_COST_BUDGET_USD = 3.0`:
 
-- **red** — `included_total_usd >= 5.0` (`AWS_COST_RED_THRESHOLD_USD`).
-- **yellow** — `included_total_usd >= 2.0` (`AWS_COST_YELLOW_THRESHOLD_USD`) and `< 5.0`.
-- **green** — `included_total_usd < 2.0`.
+- **red** — `included_total_usd >= 3.00` (100 % of the budget, `AWS_COST_RED_THRESHOLD_USD`).
+- **yellow** — `included_total_usd >= 2.40` (80 %, `AWS_COST_YELLOW_THRESHOLD_USD`) and `< 3.00`.
+- **green** — `included_total_usd < 2.40`.
 
----
+Notes:
+- **Budget owner:** the AWS Budget `vlc-pulse` (3 USD/month, same tag filter, mails at 80 % actual
+  and 100 % forecast) is declared in `lw-shared-aws-infra`. Never declare a budget in this repo.
+  Keep `AWS_COST_BUDGET_USD` in step with that budget.
+- **What is not counted:** cost that carries no tag. That covers tax, the Cost Explorer API calls
+  themselves (0.01 USD each), and account-wide fees. The dashboard caption says so.
+- Dev and prod share the tag value, so both tiles show the project-wide cost.
 
 ## Quota Metric Dimensions & Scope (review M3)
 
@@ -393,7 +428,7 @@ s3://<bucket>/
 ├── gold/aggregations/
 │   └── latest.json            ← dashboard aggregations (DATA_GOLD_LAYER.md)
 └── gold/pipeline_health/
-    └── latest.json            ← schema v1.1, backward-compatible with v1.0 (this layer)
+    └── latest.json            ← schema v1.2, backward-compatible with v1.0/v1.1 (this layer)
 ```
 
 ---
