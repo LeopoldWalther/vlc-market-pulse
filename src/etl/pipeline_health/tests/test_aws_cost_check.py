@@ -32,6 +32,10 @@ from pipeline_health.health_checks import (  # noqa: E402
 
 FIXED_NOW = datetime(2026, 6, 15, 12, 0, 0)
 
+#: Scope tracked long before FIXED_NOW, so history-parsing tests see "full"
+#: months (FEATURE-021 coverage is tested separately in TestAwsCostCoverage).
+ALWAYS_TRACKED = CostScope("Project", "vlc-pulse", date(2020, 1, 1))
+
 
 def _cost_response(service_costs: Dict[str, float]) -> Dict[str, Any]:
     """Build a GetCostAndUsage response with one group per service."""
@@ -250,7 +254,7 @@ class TestAwsCostMonthlyHistory:
         _add_history_stub(stubber, _monthly_history_response(months))
         stubber.activate()
 
-        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW)
+        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW, scope=ALWAYS_TRACKED)
         result = check.evaluate()
 
         history = result.details["monthly_cost_by_service"]
@@ -286,7 +290,7 @@ class TestAwsCostMonthlyHistory:
         _add_history_stub(stubber, _monthly_history_response(months))
         stubber.activate()
 
-        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW)
+        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW, scope=ALWAYS_TRACKED)
         result = check.evaluate()
 
         entry = result.details["monthly_cost_by_service"][0]
@@ -310,7 +314,7 @@ class TestAwsCostMonthlyHistory:
         _add_history_stub(stubber, _empty_history_response())
         stubber.activate()
 
-        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW)
+        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW, scope=ALWAYS_TRACKED)
         result = check.evaluate()
 
         history = result.details["monthly_cost_by_service"]
@@ -335,7 +339,7 @@ class TestAwsCostMonthlyHistory:
         _add_history_stub(stubber)
         stubber.activate()
 
-        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW)
+        check = AwsCostCheck(client, now_fn=lambda: FIXED_NOW, scope=ALWAYS_TRACKED)
         result = check.evaluate()
 
         assert result.status == RED
@@ -441,3 +445,78 @@ class TestAwsCostScope:
         result = AwsCostCheck(client, now_fn=lambda: FIXED_NOW).evaluate()
 
         assert "Project=vlc-pulse" in result.summary
+
+
+def _history_for(now: datetime) -> list:
+    """Evaluate the check at *now* with empty Cost Explorer responses."""
+    client = boto3.client("ce", region_name="us-east-1")
+    stubber = Stubber(client)
+    stubber.add_response(
+        "get_cost_and_usage",
+        _cost_response({}),
+        _scoped_params(DEFAULT_COST_SCOPE.to_filter()),
+    )
+    _add_history_stub(stubber)
+    stubber.activate()
+    result = AwsCostCheck(client, now_fn=lambda: now).evaluate()
+    return result.details["monthly_cost_by_service"]
+
+
+class TestAwsCostCoverage:
+    """FEATURE-021 task 21.3: coverage per history month + details.scope."""
+
+    def test_months_before_tracking_are_untracked_with_null_services(self) -> None:
+        history = _history_for(datetime(2027, 1, 5, 12, 0, 0))
+
+        assert [entry["month"] for entry in history] == [
+            "2026-08",
+            "2026-09",
+            "2026-10",
+            "2026-11",
+            "2026-12",
+        ]
+        assert [entry["coverage"] for entry in history] == [
+            "untracked",
+            "untracked",
+            "untracked",
+            "untracked",
+            "partial",
+        ]
+        assert all(entry["services"] is None for entry in history[:4])
+        assert history[4]["services"] == {}
+
+    def test_months_after_tracking_start_are_full_across_the_year_boundary(
+        self,
+    ) -> None:
+        history = _history_for(datetime(2027, 3, 1, 0, 0, 0))
+
+        coverage = {entry["month"]: entry["coverage"] for entry in history}
+        assert coverage == {
+            "2026-10": "untracked",
+            "2026-11": "untracked",
+            "2026-12": "partial",
+            "2027-01": "full",
+            "2027-02": "full",
+        }
+
+    def test_empty_results_still_yield_five_entries(self) -> None:
+        assert len(_history_for(datetime(2027, 6, 15, 12, 0, 0))) == 5
+
+    def test_details_expose_the_scope(self) -> None:
+        client = boto3.client("ce", region_name="us-east-1")
+        stubber = Stubber(client)
+        stubber.add_response(
+            "get_cost_and_usage",
+            _cost_response({"AWS Lambda": 0.1}),
+            _scoped_params(DEFAULT_COST_SCOPE.to_filter()),
+        )
+        _add_history_stub(stubber)
+        stubber.activate()
+
+        result = AwsCostCheck(client, now_fn=lambda: FIXED_NOW).evaluate()
+
+        assert result.details["scope"] == {
+            "tag_key": "Project",
+            "tag_value": "vlc-pulse",
+            "tracked_since": "2026-12-11",
+        }
