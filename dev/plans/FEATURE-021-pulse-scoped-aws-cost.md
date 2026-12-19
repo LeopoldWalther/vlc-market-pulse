@@ -106,7 +106,7 @@ to ~0.3 MB on the wire.
   After the dev apply, `curl -H 'Accept-Encoding: gzip'` returns `content-encoding: gzip`.
 
 ### Phase 4 — Docs
-- [ ] **4.1** Update the Pipeline Health docs and `CLAUDE.md` where the cost rule is described:
+- [ ] **4.1** Update `documentation/PIPELINE_HEALTH_LAYER.md` (Rule 4, schema) per review M2:
   scope, budget source and untracked months.
 
 ## Files
