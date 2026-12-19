@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict
 
 import boto3
@@ -19,10 +19,15 @@ from botocore.stub import ANY, Stubber
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 
 from pipeline_health.health_checks import (  # noqa: E402
+    AWS_COST_BUDGET_USD,
+    AWS_COST_RED_THRESHOLD_USD,
+    AWS_COST_YELLOW_THRESHOLD_USD,
+    DEFAULT_COST_SCOPE,
     GREEN,
     RED,
     YELLOW,
     AwsCostCheck,
+    CostScope,
 )
 
 FIXED_NOW = datetime(2026, 6, 15, 12, 0, 0)
@@ -88,12 +93,13 @@ def _add_history_stub(stubber: Stubber, response: Dict[str, Any] = None) -> None
             "Granularity": "MONTHLY",
             "Metrics": ["UnblendedCost"],
             "GroupBy": ANY,
+            "Filter": ANY,
         },
     )
 
 
 class TestAwsCostCheck:
-    def test_total_under_2_usd_is_green(self) -> None:
+    def test_total_under_yellow_band_is_green(self) -> None:
         client = boto3.client("ce", region_name="us-east-1")
         stubber = Stubber(client)
         stubber.add_response(
@@ -104,6 +110,7 @@ class TestAwsCostCheck:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         _add_history_stub(stubber)
@@ -115,17 +122,18 @@ class TestAwsCostCheck:
         assert result.status == GREEN
         stubber.assert_no_pending_responses()
 
-    def test_total_between_2_and_5_usd_is_yellow(self) -> None:
+    def test_total_between_80_and_100_percent_of_budget_is_yellow(self) -> None:
         client = boto3.client("ce", region_name="us-east-1")
         stubber = Stubber(client)
         stubber.add_response(
             "get_cost_and_usage",
-            _cost_response({"AWS Lambda": 2.5, "Amazon S3": 0.75}),
+            _cost_response({"AWS Lambda": 2.0, "Amazon S3": 0.5}),
             {
                 "TimePeriod": ANY,
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         _add_history_stub(stubber)
@@ -136,7 +144,7 @@ class TestAwsCostCheck:
 
         assert result.status == YELLOW
 
-    def test_total_5_usd_or_above_is_red(self) -> None:
+    def test_total_at_or_above_budget_is_red(self) -> None:
         client = boto3.client("ce", region_name="us-east-1")
         stubber = Stubber(client)
         stubber.add_response(
@@ -147,6 +155,7 @@ class TestAwsCostCheck:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         _add_history_stub(stubber)
@@ -174,6 +183,7 @@ class TestAwsCostCheck:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         _add_history_stub(stubber)
@@ -199,6 +209,7 @@ class TestAwsCostCheck:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         _add_history_stub(stubber)
@@ -226,6 +237,7 @@ class TestAwsCostMonthlyHistory:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         months = [
@@ -265,6 +277,7 @@ class TestAwsCostMonthlyHistory:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         months = [
@@ -291,6 +304,7 @@ class TestAwsCostMonthlyHistory:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         _add_history_stub(stubber, _empty_history_response())
@@ -315,6 +329,7 @@ class TestAwsCostMonthlyHistory:
                 "Granularity": "MONTHLY",
                 "Metrics": ["UnblendedCost"],
                 "GroupBy": ANY,
+                "Filter": ANY,
             },
         )
         _add_history_stub(stubber)
@@ -325,3 +340,104 @@ class TestAwsCostMonthlyHistory:
 
         assert result.status == RED
         assert result.details["included_total_usd"] == 5.5
+
+
+def _scoped_params(scope_filter: Dict[str, Any]) -> Dict[str, Any]:
+    """Expected GetCostAndUsage params with an exact Filter (FEATURE-021)."""
+    return {
+        "TimePeriod": ANY,
+        "Granularity": "MONTHLY",
+        "Metrics": ["UnblendedCost"],
+        "GroupBy": ANY,
+        "Filter": scope_filter,
+    }
+
+
+def _evaluate_with_total(total: float) -> str:
+    """Run the check against a single-service month-to-date total."""
+    client = boto3.client("ce", region_name="us-east-1")
+    stubber = Stubber(client)
+    stubber.add_response(
+        "get_cost_and_usage",
+        _cost_response({"AWS Lambda": total}),
+        _scoped_params(DEFAULT_COST_SCOPE.to_filter()),
+    )
+    _add_history_stub(stubber)
+    stubber.activate()
+    return AwsCostCheck(client, now_fn=lambda: FIXED_NOW).evaluate().status
+
+
+class TestAwsCostScope:
+    """FEATURE-021 task 21.2: Pulse-only cost, bands aligned with the budget."""
+
+    PULSE_FILTER = {
+        "Tags": {"Key": "Project", "Values": ["vlc-pulse"], "MatchOptions": ["EQUALS"]}
+    }
+
+    def test_default_scope_is_project_vlc_pulse(self) -> None:
+        assert DEFAULT_COST_SCOPE == CostScope(
+            "Project", "vlc-pulse", date(2026, 12, 11)
+        )
+        assert DEFAULT_COST_SCOPE.to_filter() == self.PULSE_FILTER
+
+    def test_both_calls_send_the_pulse_tag_filter(self) -> None:
+        client = boto3.client("ce", region_name="us-east-1")
+        stubber = Stubber(client)
+        stubber.add_response(
+            "get_cost_and_usage",
+            _cost_response({"AWS Lambda": 0.5}),
+            _scoped_params(self.PULSE_FILTER),
+        )
+        stubber.add_response(
+            "get_cost_and_usage",
+            _empty_history_response(),
+            _scoped_params(self.PULSE_FILTER),
+        )
+        stubber.activate()
+
+        AwsCostCheck(client, now_fn=lambda: FIXED_NOW).evaluate()
+
+        stubber.assert_no_pending_responses()
+
+    def test_injected_scope_changes_the_filter(self) -> None:
+        scope = CostScope("Repository", "owner/repo", date(2026, 1, 1))
+        client = boto3.client("ce", region_name="us-east-1")
+        stubber = Stubber(client)
+        for response in (
+            _cost_response({"AWS Lambda": 0.5}),
+            _empty_history_response(),
+        ):
+            stubber.add_response(
+                "get_cost_and_usage", response, _scoped_params(scope.to_filter())
+            )
+        stubber.activate()
+
+        AwsCostCheck(client, now_fn=lambda: FIXED_NOW, scope=scope).evaluate()
+
+        stubber.assert_no_pending_responses()
+
+    def test_bands_derive_from_the_budget(self) -> None:
+        assert AWS_COST_BUDGET_USD == 3.0
+        assert AWS_COST_YELLOW_THRESHOLD_USD == 2.4
+        assert AWS_COST_RED_THRESHOLD_USD == 3.0
+
+    def test_band_edges(self) -> None:
+        assert _evaluate_with_total(2.39) == GREEN
+        assert _evaluate_with_total(2.40) == YELLOW
+        assert _evaluate_with_total(2.99) == YELLOW
+        assert _evaluate_with_total(3.00) == RED
+
+    def test_summary_states_the_project_scope(self) -> None:
+        client = boto3.client("ce", region_name="us-east-1")
+        stubber = Stubber(client)
+        stubber.add_response(
+            "get_cost_and_usage",
+            _cost_response({"AWS Lambda": 0.5}),
+            _scoped_params(self.PULSE_FILTER),
+        )
+        _add_history_stub(stubber)
+        stubber.activate()
+
+        result = AwsCostCheck(client, now_fn=lambda: FIXED_NOW).evaluate()
+
+        assert "Project=vlc-pulse" in result.summary

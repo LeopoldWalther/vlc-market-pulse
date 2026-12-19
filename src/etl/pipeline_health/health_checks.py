@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
 
 #: Traffic-light status literals (JSON schema constants). Plain strings
@@ -690,9 +690,56 @@ class ApiQuotaCheck:
 # inside the check) — the Lambda factory (task 12.8) is responsible for
 # constructing that client with ``boto3.client("ce", region_name="us-east-1")``.
 
-#: Rule 4 thresholds, in USD, month-to-date.
-AWS_COST_YELLOW_THRESHOLD_USD = 2.0
-AWS_COST_RED_THRESHOLD_USD = 5.0
+#: Monthly budget of this project, in USD (FEATURE-021). The budget itself is
+#: the AWS Budget "vlc-pulse", owned and declared by the lw-shared-aws-infra
+#: repository - never declare a budget here. Keep this value in step with it.
+AWS_COST_BUDGET_USD = 3.0
+
+#: Rule 4 thresholds, in USD, month-to-date. Derived from the budget the same
+#: way the shared budget alerts are set: yellow at 80 % of the budget, red at
+#: 100 %. Rounded so float arithmetic cannot shift a band edge.
+AWS_COST_YELLOW_THRESHOLD_USD = round(0.8 * AWS_COST_BUDGET_USD, 2)
+AWS_COST_RED_THRESHOLD_USD = AWS_COST_BUDGET_USD
+
+
+@dataclass(frozen=True)
+class CostScope:
+    """
+    Value object: which cost allocation tag defines "this project's" cost.
+
+    Encapsulation: the only place that knows the Cost Explorer filter shape.
+    Open/Closed: a different scope is a different instance, not a query edit.
+
+    Attributes:
+        tag_key: Cost allocation tag key (must be active in Billing).
+        tag_value: Tag value whose cost is counted.
+        tracked_since: First day the tag value existed on the resources; cost
+            before it is not attributable to the scope (Cost Explorer uses the
+            tag a resource carried when the usage happened).
+    """
+
+    tag_key: str
+    tag_value: str
+    tracked_since: date
+
+    def to_filter(self) -> Dict[str, Any]:
+        """Return the ``GetCostAndUsage`` ``Filter`` expression for this scope."""
+        return {
+            "Tags": {
+                "Key": self.tag_key,
+                "Values": [self.tag_value],
+                "MatchOptions": ["EQUALS"],
+            }
+        }
+
+    def label(self) -> str:
+        """Return a short human-readable form, e.g. ``Project=vlc-pulse``."""
+        return f"{self.tag_key}={self.tag_value}"
+
+
+#: Owner decision 2026-12-11: vlc-market-pulse is its own project, tagged
+#: Project=vlc-pulse from that day on (before: the shared value vlc-housing).
+DEFAULT_COST_SCOPE = CostScope("Project", "vlc-pulse", date(2026, 12, 11))
 
 #: Cost Explorer has no native "exclude domain registration" filter,
 #: so a service-name exclusion list is the pragmatic choice (see design
@@ -727,6 +774,7 @@ class _CostExplorerMonthlyHistory:
         excluded_services: "tuple[str, ...]" = DEFAULT_EXCLUDED_SERVICES,
         months: int = AWS_COST_HISTORY_MONTHS,
         now_fn: Any = datetime.utcnow,
+        scope: CostScope = DEFAULT_COST_SCOPE,
     ) -> None:
         """
         Args:
@@ -736,11 +784,13 @@ class _CostExplorerMonthlyHistory:
                 per-service breakdown.
             months: Number of fully-completed calendar months to fetch.
             now_fn: Injected clock returning the current UTC ``datetime``.
+            scope: Cost allocation tag scope applied as the query filter.
         """
         self._client = cost_explorer_client
         self._excluded_services = tuple(excluded_services)
         self._months = months
         self._now = now_fn
+        self._scope = scope
 
     def fetch(self) -> List[Dict[str, Any]]:
         """
@@ -769,6 +819,7 @@ class _CostExplorerMonthlyHistory:
             Granularity="MONTHLY",
             Metrics=["UnblendedCost"],
             GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}],
+            Filter=self._scope.to_filter(),
         )
 
         results_by_time = response.get("ResultsByTime", [])
@@ -790,11 +841,12 @@ class _CostExplorerMonthlyHistory:
 
 class AwsCostCheck:
     """
-    Strategy: Ampel rule 4 — project-wide, month-to-date AWS cost.
+    Strategy: Ampel rule 4 — this project's month-to-date AWS cost.
 
     Adapter around Cost Explorer's ``GetCostAndUsage``, grouped by
-    ``SERVICE``, excluding domain/registrar service names that are not
-    part of the pipeline's own running cost (review M1/design doc).
+    ``SERVICE`` and filtered to the project's cost allocation tag
+    (:class:`CostScope`, FEATURE-021). Domain/registrar service names stay
+    excluded defensively (review M1/design doc).
     """
 
     key: str = "aws_cost"
@@ -805,6 +857,7 @@ class AwsCostCheck:
         excluded_services: "tuple[str, ...]" = DEFAULT_EXCLUDED_SERVICES,
         now_fn: Any = datetime.utcnow,
         monthly_history: Optional[_CostExplorerMonthlyHistory] = None,
+        scope: CostScope = DEFAULT_COST_SCOPE,
     ) -> None:
         """
         Args:
@@ -821,14 +874,18 @@ class AwsCostCheck:
                 :class:`_CostExplorerMonthlyHistory` adapter (tests inject
                 one); built from *cost_explorer_client* when omitted
                 (FEATURE-013, task 13.3).
+            scope: Cost allocation tag scope (Dependency Injection); defaults
+                to :data:`DEFAULT_COST_SCOPE` (FEATURE-021).
         """
         self._client = cost_explorer_client
         self._excluded_services = tuple(excluded_services)
         self._now = now_fn
+        self._scope = scope
         self._monthly_history = monthly_history or _CostExplorerMonthlyHistory(
             cost_explorer_client,
             excluded_services=self._excluded_services,
             now_fn=now_fn,
+            scope=scope,
         )
 
     def evaluate(self) -> HealthCheckResult:
@@ -846,6 +903,7 @@ class AwsCostCheck:
             Granularity="MONTHLY",
             Metrics=["UnblendedCost"],
             GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}],
+            Filter=self._scope.to_filter(),
         )
 
         included_total = 0.0
@@ -872,7 +930,10 @@ class AwsCostCheck:
 
         return HealthCheckResult(
             status=status,
-            summary=f"AWS cost: {status} (${included_total:.2f} month-to-date, excluding domain/registrar)",
+            summary=(
+                f"AWS cost: {status} (${included_total:.2f} month-to-date for "
+                f"{self._scope.label()}, budget ${AWS_COST_BUDGET_USD:.2f})"
+            ),
             details={
                 "included_total_usd": round(included_total, 2),
                 "excluded_total_usd": round(excluded_total, 2),
@@ -884,6 +945,7 @@ class AwsCostCheck:
 
 
 __all__: List[str] = [
+    "AWS_COST_BUDGET_USD",
     "AWS_COST_RED_THRESHOLD_USD",
     "AWS_COST_YELLOW_THRESHOLD_USD",
     "AWS_COST_HISTORY_MONTHS",
@@ -894,6 +956,8 @@ __all__: List[str] = [
     "CREDENTIAL_SET_LABELS",
     "ApiQuotaCheck",
     "AwsCostCheck",
+    "CostScope",
+    "DEFAULT_COST_SCOPE",
     "DEFAULT_EXCLUDED_SERVICES",
     "DURATION_RED_THRESHOLD_SECONDS",
     "DURATION_YELLOW_THRESHOLD_SECONDS",
