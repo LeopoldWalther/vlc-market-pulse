@@ -266,6 +266,33 @@ describe('buildAwsCostSeries', () => {
     expect(s3).toEqual([0.2, 0]);
   });
 
+  it('defaults coverage to full and trackedSince to null for v1.1 documents', () => {
+    const result = buildAwsCostSeries(V11_AWS_COST_DOCUMENT);
+    expect(result.coverageByMonth).toEqual(['full', 'full']);
+    expect(result.trackedSince).toBeNull();
+  });
+
+  it('maps untracked months to null and keeps partial/full values (schema 1.2)', () => {
+    const doc = {
+      aws_cost: {
+        details: {
+          scope: { tag_key: 'Project', tag_value: 'vlc-pulse', tracked_since: '2026-12-11' },
+          monthly_cost_by_service: [
+            { month: '2026-11', coverage: 'untracked', services: null },
+            { month: '2026-12', coverage: 'partial', services: { 'AWS Lambda': 0.1 } },
+            { month: '2027-01', coverage: 'full', services: { 'AWS Lambda': 0.4, 'Amazon S3': 0.2 } },
+          ],
+        },
+      },
+    };
+    const result = buildAwsCostSeries(doc);
+    expect(result.months).toEqual(['2026-11', '2026-12', '2027-01']);
+    expect(result.coverageByMonth).toEqual(['untracked', 'partial', 'full']);
+    expect(result.trackedSince).toBe('2026-12-11');
+    expect(result.valuesByService['AWS Lambda']).toEqual([null, 0.1, 0.4]);
+    expect(result.valuesByService['Amazon S3']).toEqual([null, 0, 0.2]);
+  });
+
   it('returns safe empty shape for null/malformed input', () => {
     const result = buildAwsCostSeries(null);
     expect(result.months).toEqual([]);

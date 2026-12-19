@@ -219,8 +219,18 @@ describe('locale completeness (all 5 locales must expose identical key sets)', (
     expect(t('en', 'pipelineHealth.threshold.apiQuota')).toMatch(/80/);
     expect(t('en', 'pipelineHealth.threshold.apiQuota')).toMatch(/95/);
     expect(t('en', 'pipelineHealth.threshold.apiQuota')).toMatch(/100/);
-    expect(t('en', 'pipelineHealth.threshold.awsCost')).toMatch(/\$2/);
-    expect(t('en', 'pipelineHealth.threshold.awsCost')).toMatch(/\$5/);
+    expect(t('en', 'pipelineHealth.threshold.awsCost')).toMatch(/\$2\.40/);
+    expect(t('en', 'pipelineHealth.threshold.awsCost')).toMatch(/\$3/);
+    expect(t('en', 'pipelineHealth.threshold.awsCost')).toMatch(/Project=vlc-pulse/);
+  });
+
+  it('cost caption states the Pulse scope in every locale (FEATURE-021)', () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      const caption = t(locale, 'pipelineHealth.threshold.awsCost');
+      expect(caption, locale).toMatch(/Project=vlc-pulse/);
+      expect(caption, locale).toMatch(/2[.,]40/);
+      expect(caption, locale).not.toMatch(/5 ?\$|\$ ?5\b/);
+    }
   });
 });
 
