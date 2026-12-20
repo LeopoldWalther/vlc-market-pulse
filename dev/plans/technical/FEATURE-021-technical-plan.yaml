@@ -34,7 +34,7 @@ technical_plan:
         only (tag Project=vlc-pulse); tax and account-wide fees not included") and bands (green
         under $2.40, yellow from $2.40, red from $3.00, budget $3). Run vitest locally (no CI
         job runs it, review L1).
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 1.5
       depends_on: []
@@ -85,7 +85,7 @@ technical_plan:
         keeping the exported names. Summary text states the scope. Keep DEFAULT_EXCLUDED_SERVICES
         as a defensive exclusion. No schema change in this task (review L2: filter and bands are
         one concern).
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 1.25
       depends_on: []
@@ -122,7 +122,7 @@ technical_plan:
         pipeline_health_aggregator.py to "1.2". Must merge only after 21.1 is deployed to the
         frontend of the same environment (deploy-frontend.yml), so the tab never rejects the
         document.
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 1
       depends_on: ["21.1", "21.2"]
@@ -159,7 +159,7 @@ technical_plan:
         aws_cloudfront_distribution.frontend in dev and prod; any replace is a stop. After the
         dev apply, curl with Accept-Encoding gzip returns content-encoding gzip/br for
         /gold/aggregations/latest.json.
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 0.5
       depends_on: []
@@ -188,7 +188,7 @@ technical_plan:
         budget-aligned bands and the budget owner; the schema section documents v1.2
         (details.scope, coverage per month); the frontend table mentions the coverage annotation.
         Set FEATURE-021 to 🟢 in the plan, README table and this YAML.
-      status: "not_started"
+      status: "done"
       complexity: "low"
       estimated_hours: 0.75
       depends_on: ["21.1", "21.2", "21.3", "21.4"]
