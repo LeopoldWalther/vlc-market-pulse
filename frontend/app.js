@@ -31,6 +31,7 @@ import { resolveTheme, resolveViewport, shouldRerender, createLoadState, transit
 import { MAX_SCOPE_SELECTION, extractDistricts, extractNeighborhoods, filterPopulationBlock, toggleScopeSelection } from './src/filters.js';
 import { t, isRtl, resolveLocale } from './src/i18n.js';
 import { resolveActiveTab, buildTabHash } from './src/tab_state.js';
+import { populationBadgeKey, closeOtherDropdowns, closeDropdownsOutside } from './src/dropdowns.js';
 import { formatSearchConfigSummary } from './src/search_config.js';
 import { overallBadgeLabel, buildSubLightRows, unavailableMessage, thresholdRuleText } from './src/pipeline_health.js';
 import { buildDiagramModel, renderDiagramSvg } from './src/pipeline_health_diagram.js';
@@ -970,6 +971,8 @@ async function run() {
       toggleEl.dataset.wired = 'true';
       toggleEl.addEventListener('change', async (e) => {
         activePopulation = e.target.value;
+        updatePopulationBadge(toggleEl);
+        toggleEl.open = false;
         const activeScoped = applyScope(cachedData[activePopulation]);
         // Update the KPI row immediately too, so the toggle gives visible
         // feedback even before scrolling down to the population-specific charts.
@@ -986,6 +989,36 @@ async function run() {
     }
   }
 }
+
+/**
+ * Point the population dropdown's summary badge at the active population.
+ *
+ * The badge carries a data-i18n key (so a later locale switch re-translates
+ * it via applyTranslations); swapping the key keeps both in sync.
+ *
+ * @param {Element} toggleEl - The #population-toggle <details> element.
+ */
+function updatePopulationBadge(toggleEl) {
+  const badge = toggleEl.querySelector('.scope-badge');
+  if (!badge) return;
+  const key = populationBadgeKey(activePopulation);
+  badge.setAttribute('data-i18n', key);
+  badge.textContent = t(currentLocale, key);
+}
+
+// Dropdown dismissal: native <details> menus stay open until their own
+// summary is clicked again. Keep at most one open (closing the others when
+// one opens) and close them on any click outside. 'toggle' does not bubble,
+// so it is caught in the capture phase on the document.
+const scopeDropdowns = () => document.querySelectorAll('details.scope-dropdown');
+document.addEventListener?.('toggle', (e) => {
+  if (e.target?.matches?.('details.scope-dropdown') && e.target.open) {
+    closeOtherDropdowns(scopeDropdowns(), e.target);
+  }
+}, true);
+document.addEventListener?.('click', (e) => {
+  closeDropdownsOutside(scopeDropdowns(), e.target);
+});
 
 document.getElementById('retry-button')?.addEventListener('click', () => {
   run().catch((err) => console.error('[Dashboard] Retry failed:', err));
